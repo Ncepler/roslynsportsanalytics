@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guarded, jsonError } from "@/lib/api";
 import { getVideoInteraction } from "@/lib/gemini/client";
+import { USAGE_KINDS, type UsageKind } from "@/lib/gemini/spend";
 
 export const maxDuration = 15;
 
@@ -10,6 +11,9 @@ export async function GET(request: Request, ctx: RouteContext<"/api/gemini/analy
   return guarded(request, async () => {
     const { id } = await ctx.params;
     if (!/^[\w.-]{1,200}$/.test(id)) return jsonError(400, "Invalid analysis id.");
-    return NextResponse.json(await getVideoInteraction(id));
+    // The browser says which kind of pass this is, so the Admin spend page can split the cost. Anything unknown counts as "log".
+    const asked = new URL(request.url).searchParams.get("kind") ?? "";
+    const kind: UsageKind = (USAGE_KINDS as readonly string[]).includes(asked) && asked !== "text" && asked !== "gate" ? (asked as UsageKind) : "log";
+    return NextResponse.json(await getVideoInteraction(id, kind));
   });
 }

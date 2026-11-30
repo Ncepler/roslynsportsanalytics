@@ -13,7 +13,7 @@ Live pages: a team picker, then for each team **Schedule**, **Analyze a game** a
 | Sign-in | Password | Can do |
 |---|---|---|
 | Member | The club password | See every team, analyze games, save and fix games. |
-| Admin | A separate admin password | Everything a member can, plus the Admin page: teams, seasons, schedules, data download. |
+| Admin | A separate admin password | Everything a member can, plus the Admin page: Gemini credit and spend, teams, seasons, schedules, data download. |
 
 There is also a private "owner test": on the **Practice demo page (`/test`), admins see "Run a real video through the AI"**, unlocked with the secret owner code (`ADMIN_BYPASS_CODE`). It runs the whole real process (upload, Gemini, review) on any video, skips the Roslyn-only check, saves nothing, counts toward no team or season, and spends real Gemini credits. It is the way to test with a video that isn't a real Roslyn game.
 
@@ -44,7 +44,7 @@ These are set in two places: your own computer (a file called `.env.local`, neve
 | `ADMIN_PASSWORD` | The admin password (must differ from the club password) | You choose it |
 | `SESSION_SECRET` | Random text that makes sign-ins tamper-proof (32+ characters) | Any password generator, or `openssl rand -base64 32` |
 | `GEMINI_API_KEY` | Lets the site use Gemini (video analysis, schedule screenshots and the Season summary). Google now issues only `AQ.` keys; paste the whole key with nothing cut off. | aistudio.google.com/apikey |
-| `GEMINI_MODEL` | Optional. If set, this one model is used for EVERYTHING and overrides each sport's own default (basketball and lacrosse default to `gemini-3.8-flash`). Leave it unset to use the defaults. If it is wrong, the site names the models your key can use. | Google's model list |
+| `GEMINI_MODEL` | Leave EMPTY: every sport runs on Gemini 3.5 Flash-Lite by default (change it in `lib/sports/overrides.ts`). Optional. If set, this one model is used for EVERYTHING and overrides each sport's own default (basketball and lacrosse default to `gemini-3.8-flash`). Leave it unset to use the defaults. If it is wrong, the site names the models your key can use. | Google's model list |
 | `GEMINI_TIER` | `free` or `paid`. `free` shows a banner "don't upload student footage". Switch to `paid` only once billing is set up. | You set it |
 | `ADMIN_BYPASS_CODE` | Secret code for the owner test. Leave empty to turn that feature off. | You choose it |
 | `BLOB_READ_WRITE_TOKEN` (or `BLOB_STORE_ID` + `BLOB_WEBHOOK_PUBLIC_KEY`) | Added by Vercel when you connect a Blob store. Used only for the few minutes a video is handed to Gemini. | Vercel → Storage |
@@ -66,6 +66,8 @@ These are set in two places: your own computer (a file called `.env.local`, neve
 **Analyze a game.** Team → Analyze a game → pick the game (or add one that isn't on the schedule) → upload the video → trim → check who is playing → Analyze → review → Save game. To fix a saved game later, open it from "Already analyzed" on the same page.
 
 **Change a password.** In Vercel, edit `CLUB_PASSWORD` or `ADMIN_PASSWORD`, then redeploy. Everyone who signed in with the old password is signed out on their next click (each sign-in remembers which password made it). There is no password-free login. To sign out absolutely everyone, change `SESSION_SECRET`.
+
+**Check the AI credit.** Admin (type `/admin`) → "Gemini credit and spend" shows credit left, total spent, this month, and one full game's estimated cost. Google's console is the real balance (the app can't read it), so after you add credit, type the balance Google shows into "Set the balance from Google". It needs migration `0008_usage_and_credit.sql` run once in Supabase. Spend is counted from each request's size and the published price, so it can be a few cents off.
 
 **Download all the data.** Admin → Export all data → Download JSON. Do this before any big change, and a few times a year. Keep the file private.
 

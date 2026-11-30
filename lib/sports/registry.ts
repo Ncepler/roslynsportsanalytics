@@ -1,7 +1,7 @@
 // Read access to the sport registry. All sport, stat, fps and model data lives in ./generated and ./models.
 import { SPORT_REGISTRY } from "./generated/sports";
 import { getModel } from "./models";
-import { MODEL_OVERRIDES } from "./overrides";
+import { ALL_SPORTS_MODEL, MODEL_OVERRIDES } from "./overrides";
 import type { ModelConfig, Sport } from "./registry-types";
 
 export { SPORT_REGISTRY } from "./generated/sports";
@@ -10,7 +10,7 @@ export const getRegistrySport = (id: string): Sport | undefined => SPORT_REGISTR
 
 /** The model a sport runs on. Throws if the registry names a model that has no config. */
 export function modelForSport(sport: Sport): ModelConfig {
-  const id = MODEL_OVERRIDES[sport.id] ?? sport.analysis.defaultModel;
+  const id = MODEL_OVERRIDES[sport.id] ?? ALL_SPORTS_MODEL ?? sport.analysis.defaultModel;
   const m = getModel(id);
   if (!m) throw new Error(`Sport ${sport.id} names unknown model ${id}`);
   return m;

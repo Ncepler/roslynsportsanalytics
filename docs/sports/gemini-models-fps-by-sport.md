@@ -86,6 +86,8 @@ Video tokens for that game: 0.53M (1 fps), 0.89M (2 fps), 1.24M (3 fps), 1.95M (
 - The bigger budget risk is the Jan 1 price doubling on 3.8 Flash, not the fps. Design the site so the model is a setting you can change.
 - Pro and Argon cost 2-3x more than Flash. Only use them if the test shows Flash misses events.
 
+**Decision (Nov 30, 2026): every sport runs on 3.5 Flash-Lite** (`ALL_SPORTS_MODEL` in `lib/sports/overrides.ts`; the table in section 3 above still shows the original per-sport picks, and the generator still reads it, but the override wins). At the registry fps that is about $0.47 for a 90-minute basketball game at 3 fps ($0.26 at 1 fps), a 20-game basketball season is about $9.40, and Flash-Lite's price does not change on Dec 1 or Jan 1. The trade-off is accuracy: the models table above calls it weaker on fast action, so the test below matters more now.
+
 ## 6. Test before committing (not done yet)
 Take one ~5-minute clip the club already hand-tagged last year and run: 3.8 Flash at 1, 3, and 5 fps; 3.5 Flash-Lite at 3 fps; 3.1 Pro or Argon at 3 fps. Compare each run to the hand tags. The whole test should cost under $2. Do this for one slow sport (football or volleyball) and one fast one (basketball or lacrosse), then fix the fps and model per sport.
 

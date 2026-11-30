@@ -111,7 +111,7 @@ export const MODELS: ModelConfig[] = [
 ];
 
 /** Model for requests that belong to no sport (schedule reading, game notes, season summary). */
-export const DEFAULT_MODEL_ID = "gemini-3.8-flash";
+export const DEFAULT_MODEL_ID = "gemini-3.5-flash-lite";
 
 export const getModel = (id: string): ModelConfig | undefined => MODELS.find((m) => m.id === id);
 
