@@ -3,7 +3,9 @@
 import { GoogleGenAI, PartMediaResolutionLevel } from "@google/genai";
 import { DEFAULT_MODEL_ID, getModel } from "@/lib/sports/models";
 import { getRegistrySport, modelForSport } from "@/lib/sports/registry";
+import { recordUsage } from "@/lib/db/usage";
 import { plainGeminiFailure, withGeminiRetry } from "./errors";
+import type { UsageKind } from "./spend";
 import type { PossessionLog } from "./log-types";
 
 export const GEMINI_HOST = "https://generativelanguage.googleapis.com";
@@ -34,6 +36,21 @@ export function geminiModel(sportId?: string): string {
   const model = sport ? modelForSport(sport) : getModel(DEFAULT_MODEL_ID);
   if (!model) throw new GeminiConfigError("No Gemini model is configured in lib/sports/models.ts.");
   return model.apiModelId;
+}
+
+type UsageCarrier = { id?: string | null; model?: string | null; usage?: { total_input_tokens?: number; total_output_tokens?: number; total_thought_tokens?: number } | null };
+
+/** Records what a finished request cost (token counts only). Thinking tokens are billed as output. Never throws. */
+export async function trackUsage(it: UsageCarrier, kind: UsageKind, fallbackModel: string, id?: string): Promise<void> {
+  const u = it.usage;
+  if (!u) return;
+  await recordUsage({
+    interactionId: id ?? it.id ?? crypto.randomUUID(),
+    kind,
+    model: it.model || fallbackModel,
+    inputTokens: u.total_input_tokens ?? 0,
+    outputTokens: (u.total_output_tokens ?? 0) + (u.total_thought_tokens ?? 0),
+  });
 }
 
 /** What Google itself said in an error reply (its JSON body: error.code, error.status, error.message, details[].reason). */
@@ -177,6 +194,7 @@ export async function generateJson(opts: { prompt: string; schema: Record<string
     generation_config: { temperature: opts.temperature ?? 0.2 },
     response_format: { type: "text", mime_type: "application/json", schema: opts.schema },
   }));
+  await trackUsage(interaction, "text", geminiModel());
   return interaction.output_text ?? "";
 }
 
@@ -192,6 +210,7 @@ export async function generateJsonFromImages(opts: { prompt: string; images: { m
     generation_config: { temperature: 0 },
     response_format: { type: "text", mime_type: "application/json", schema: opts.schema },
   }));
+  await trackUsage(interaction, "text", geminiModel());
   return interaction.output_text ?? "";
 }
 
@@ -207,6 +226,7 @@ export async function generateJsonFromFile(opts: { prompt: string; mimeType: str
     generation_config: { temperature: 0 },
     response_format: { type: "text", mime_type: "application/json", schema: opts.schema },
   }));
+  await trackUsage(interaction, "text", geminiModel());
   return interaction.output_text ?? "";
 }
 
@@ -276,9 +296,10 @@ export type InteractionResult =
   | { status: "failed"; error: string }
   | { status: "done"; text: string; inputTokens: number | null; outputTokens: number | null };
 
-export async function getVideoInteraction(id: string): Promise<InteractionResult> {
+export async function getVideoInteraction(id: string, kind: UsageKind = "log"): Promise<InteractionResult> {
   const it = await withGeminiRetry(() => gemini().interactions.get(id));
   if (it.status === "completed") {
+    await trackUsage(it, kind, geminiModel(), id); // counted once: the same id polled again is ignored
     return {
       status: "done",
       text: it.output_text ?? "",

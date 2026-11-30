@@ -187,3 +187,12 @@ export const importAllBody = z
       .max(1500, "That's too many games for one go."),
   })
   .strict();
+
+/** Body of the Admin "credit" route: money added, or the balance Google's console shows right now. */
+export const creditBody = z
+  .object({
+    kind: z.enum(["top_up", "balance_check"], { message: "Choose what this amount is." }),
+    amount_usd: z.number({ message: "Enter an amount in dollars." }).finite().min(0, "The amount can't be negative.").max(100_000, "That amount is too large.").transform((v) => Math.round(v * 100) / 100),
+    note: z.string().trim().max(120, "Use 120 characters or fewer.").optional(),
+  })
+  .strict();

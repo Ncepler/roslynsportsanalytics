@@ -46,6 +46,7 @@ export default function BreakdownPage() {
             <li>Teams, seasons, opponent names and the game schedule (date, home or away, location).</li>
             <li>Whether a game is scheduled or analyzed, and a final score if a member typed one.</li>
             <li>Each analyzed game&apos;s log, one row per possession: shots and makes, turnovers, fouls, clock readings and jersey numbers such as #23. The game&apos;s calculated totals and percentages are saved with it too, so every stat tracked is still there later.</li>
+            <li>How much the AI has cost: for each AI request only its size (token counts), the dollar amount worked out from the price list, and the dollar amounts an admin types about credit. No video, no prompts, no answers, no names.</li>
             <li>The name a club member types for themselves, next to the games they are in charge of (&ldquo;Analyzed by Noah&rdquo;), and which games are being analyzed right now. It&apos;s a label for who is doing what, not a login.</li>
           </ul>
           <p>These live in a Supabase database that belongs to the club. Only the app&apos;s server can read it, and an admin can download or delete everything.</p>
@@ -91,7 +92,7 @@ export default function BreakdownPage() {
 
       <h2 className="mt-10 text-[1.25rem] font-semibold tracking-[-0.015em]">Who pays</h2>
       <p className="mt-2 max-w-[40rem] text-muted">
-        The AI costs a few cents to about two dollars per game. It is paid for personally by the student who built the app, not with club
+        The AI costs about fifty cents for a full-length game (a few cents for a short clip) at the current setting. It is paid for personally by the student who built the app, not with club
         or school money.
       </p>
 

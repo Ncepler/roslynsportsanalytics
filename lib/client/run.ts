@@ -53,7 +53,7 @@ async function runOne(
     if (signal.aborted) throw new ApiError("Cancelled.", 0);
     if (Date.now() > giveUpAt) throw new ApiError("The analysis took too long and was stopped. Try again, or trim the video shorter.", 0);
     await sleep(POLL_MS);
-    const r = await api<PollResult>(`/api/gemini/analyze/${encodeURIComponent(id)}`);
+    const r = await api<PollResult>(`/api/gemini/analyze/${encodeURIComponent(id)}?kind=${kind}`);
     if (r.status === "done") return r;
     if (r.status === "failed") throw new ApiError(r.error, 0);
   }

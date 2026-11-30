@@ -17,7 +17,7 @@ export async function GET(request: Request, ctx: RouteContext<"/api/gemini/gate/
     const sport = typeof ticket.sport === "string" ? gateSportOf(ticket.sport) : undefined;
     if (!sport) return jsonError(403, "Invalid check.");
 
-    const r = await getVideoInteraction(id);
+    const r = await getVideoInteraction(id, "gate");
     if (r.status !== "done") return NextResponse.json(r);
     let parsed: unknown = null;
     try {
