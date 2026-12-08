@@ -4,7 +4,7 @@ import { SESSION_COOKIE, verifySessionToken } from "@/lib/auth/session";
 // Gate for every page and every API route (CLAUDE.md section 3, rule 7), with roles:
 //   member -> everything except /admin and /api/admin/*.
 //   admin  -> everything.
-// Public: /login and /api/auth/*. Next's build assets are excluded by the matcher.
+// Public: /login, /api/auth/*, and the one daily keep-alive route (which checks its own CRON_SECRET). Next's build assets are excluded by the matcher.
 // The matcher deliberately does not skip paths by file extension, so a route
 // like /api/report.csv can't slip past the gate. API routes check the role again (lib/api.ts).
 const isAdminPath = (p: string) => p === "/admin" || p.startsWith("/admin/") || p === "/api/admin" || p.startsWith("/api/admin/");
@@ -35,6 +35,9 @@ export async function proxy(request: NextRequest) {
 
   if (pathname.startsWith("/api/auth/")) return NextResponse.next();
   if (pathname === "/login") return NextResponse.next();
+  // The daily Supabase keep-alive (Vercel Cron has no login). Exactly this path only; the route refuses anything
+  // without the right CRON_SECRET, and it reads one row and returns nothing.
+  if (pathname === "/api/cron/keepalive") return NextResponse.next();
 
   const role = await verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value);
 
