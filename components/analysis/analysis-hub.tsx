@@ -188,7 +188,7 @@ export function AnalysisHub({ team, scheduled, analyzed, opponents }: { team: Se
                       className="btn btn-ghost min-h-9 px-3 text-sm"
                       disabled={busyId === g.id || sessions.length >= MAX_SESSIONS}
                       onClick={() => {
-                        const who = theirs ? "an earlier tab of yours" : (g.assignedTo ?? "someone");
+                        const who = theirs ? "An earlier tab of yours" : (g.assignedTo ?? "Someone");
                         if (!window.confirm(`${who} may still have this game open. Taking over stops their analysis here and puts you in charge. Take over?`)) return;
                         void begin(g.id, g, true);
                       }}

@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { SessionStatus } from "@/lib/analysis/status";
-import { claimAction, serverState } from "@/lib/analysis/status";
+import { claimAction, isLostClaim, serverState } from "@/lib/analysis/status";
 import { api, ApiError } from "@/lib/client/api";
 import { getMemberName } from "@/lib/client/member";
 import type { ReopenedGame } from "@/lib/client/save";
@@ -33,6 +33,8 @@ export type Session = {
   detail: string;
   /** The stats are stored: the claim is over. */
   saved: boolean;
+  /** Someone took this game over (or claimed it after ours lapsed): this analysis can no longer be saved. */
+  lost: boolean;
 };
 export type SessionReport = { status: SessionStatus; detail: string; saved: boolean };
 
@@ -93,7 +95,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
       }
     }
     const key = crypto.randomUUID();
-    const next: Session = { key, team, game, claimToken, reopen: reopen ?? null, status: reopen ? "done" : "needs_you", detail: reopen ? "Saved game" : "Needs you: choose a video", saved: Boolean(reopen) };
+    const next: Session = { key, team, game, claimToken, reopen: reopen ?? null, status: reopen ? "done" : "needs_you", detail: reopen ? "Saved game" : "Needs you: choose a video", saved: Boolean(reopen), lost: false };
     setSessions((cur) => [...cur, next]);
     setActiveKey(key);
     return null;
@@ -116,10 +118,27 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
   const report = useCallback((key: string, r: SessionReport) => {
     setSessions((cur) => {
       const s = cur.find((x) => x.key === key);
-      if (!s || (s.status === r.status && s.detail === r.detail && s.saved === r.saved)) return cur;
+      if (!s || s.lost || (s.status === r.status && s.detail === r.detail && s.saved === r.saved)) return cur;
       return cur.map((x) => (x.key === key ? { ...x, ...r } : x));
     });
   }, []);
+
+  /** Someone else holds this game now: stop pretending this analysis owns it, and say so. */
+  const markLost = useCallback((key: string) => {
+    setSessions((cur) => cur.map((x) => (x.key === key && !x.lost ? { ...x, lost: true, claimToken: null, status: "failed" as const, detail: "Taken over by someone else" } : x)));
+  }, []);
+
+  /** One check-in for a session: refreshes the claim and the dot. A refusal (409) means it was taken over. */
+  const beat = useCallback(
+    (s: Session, name: string) => {
+      if (!s.claimToken || !s.game.id) return;
+      const state = serverState(s.status) ?? undefined;
+      void api(`/api/games/${s.game.id}/claim`, { body: { token: s.claimToken, name, state } }).catch((err) => {
+        if (isLostClaim(err)) markLost(s.key);
+      });
+    },
+    [markLost],
+  );
 
   // Tell the database what each analysis is doing (everyone's schedule shows it), and keep every claim fresh.
   const signature = sessions.map((s) => `${s.key}:${s.status}:${s.saved}`).join("|");
@@ -136,21 +155,34 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
         releaseClaim(s);
         continue;
       }
-      const state = serverState(s.status) ?? undefined;
-      void api(`/api/games/${s.game.id}/claim`, { body: { token: s.claimToken, name, state } }).catch(() => {});
+      beat(s, name);
     }
-  }, [signature, releaseClaim]);
+  }, [signature, releaseClaim, beat]);
   useEffect(() => {
     const timer = setInterval(() => {
       const name = getMemberName();
       if (!name) return;
       for (const s of sessionsRef.current) {
         if (!s.claimToken || !s.game.id || claimAction(s.status, s.saved) !== "refresh") continue;
-        void api(`/api/games/${s.game.id}/claim`, { body: { token: s.claimToken, name, state: serverState(s.status) ?? undefined } }).catch(() => {});
+        beat(s, name);
       }
     }, HEARTBEAT_MS);
-    return () => clearInterval(timer);
-  }, []);
+    // Coming back to this tab checks right away, so a tab that was taken over while it sat in the background finds out now.
+    const onVisible = () => {
+      if (document.visibilityState !== "visible") return;
+      const name = getMemberName();
+      if (!name) return;
+      for (const s of sessionsRef.current) {
+        if (!s.claimToken || !s.game.id || claimAction(s.status, s.saved) !== "refresh") continue;
+        beat(s, name);
+      }
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [beat]);
 
   // Closing the tab gives every unfinished game back.
   useEffect(() => {
@@ -182,6 +214,11 @@ export function SessionViews() {
         const visible = s.key === activeKey && pathname === `/t/${s.team.slug}/analyze`;
         return (
           <div key={s.key} hidden={!visible}>
+            {s.lost && (
+              <p role="alert" className="mb-4 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
+                Someone else took this game over, so this analysis can no longer be saved. Close this analysis; if you want the game back, use Take over on the Analyze page.
+              </p>
+            )}
             <AnalyzeFlow
               team={{ id: s.team.id, slug: s.team.slug, sport: s.team.sport }}
               initialGame={s.game}

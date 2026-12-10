@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { claimAction, deriveStatus, serverState, statusText, type StatusInput } from "@/lib/analysis/status";
+import { claimAction, deriveStatus, isLostClaim, serverState, statusText, type StatusInput } from "@/lib/analysis/status";
 import { assignBody, claimBody, memberName, releaseBody } from "@/lib/db/schemas";
 import { saveBody } from "@/lib/db/save-schema";
 import { cleanName } from "@/lib/client/member";
@@ -118,5 +118,16 @@ describe("a failed run never leaves a game claimed", () => {
     expect(claimAction("done", false)).toBe("refresh");
     expect(claimAction("done", true)).toBe("none");
     expect(claimAction("failed", true)).toBe("none");
+  });
+});
+
+describe("noticing that a game was taken over", () => {
+  it("only a 409 game_busy refusal means the claim was lost", () => {
+    expect(isLostClaim({ status: 409, code: "game_busy" })).toBe(true);
+    expect(isLostClaim({ status: 409 })).toBe(false); // some other conflict
+    expect(isLostClaim({ status: 500, code: "game_busy" })).toBe(false);
+    expect(isLostClaim({ status: 0 })).toBe(false); // offline: not a loss, just try again later
+    expect(isLostClaim(new Error("x"))).toBe(false);
+    expect(isLostClaim(null)).toBe(false);
   });
 });
