@@ -54,7 +54,7 @@ const basketballDefaults = (): GameSetup => ({
 });
 
 /** The team an analysis belongs to (real flow only; the simulation and the owner test have none). */
-export type TeamContext = { id: string; slug: string; sport: string };
+export type TeamContext = { id: string; slug: string; sport: string; /** A hidden test team (gender "test"): a run that skipped the Roslyn check can still be saved here, so Season trends can be tried. */ isTest?: boolean };
 
 /** The game this person picked: a scheduled game (`id`), or one to be added on save (`id` null). */
 export type ChosenGame = { id: string | null; opponent: string; date: string; homeAway: "home" | "away"; reopened: boolean; scores: { roslyn: number | null; opponent: number | null } };
@@ -66,7 +66,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   /** Admin typed the owner code on a team's Analyze screen: the Roslyn check is skipped for this run and nothing from it can be saved. */
   const [bypassToken, setBypassToken] = useState<string | null>(null);
   const gateToken = ownerToken ?? bypassToken ?? undefined;
-  const noSave = testMode || Boolean(bypassToken);
+  const noSave = testMode || (Boolean(bypassToken) && !team?.isTest);
   const typed = useRef<TypedCode>({ digits: "", at: 0 });
   const [step, setStep] = useState<StepIndex>(initialReopen ? 4 : 0);
   const [reachable, setReachable] = useState<StepIndex>(initialReopen ? 4 : 0);
@@ -166,7 +166,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingSave = useRef<(() => Promise<void>) | null>(null);
   const saveChain = useRef<Promise<void>>(Promise.resolve());
-  const canSave = !testMode && !bypassToken && !demo;
+  const canSave = !testMode && !noSave && !demo;
 
   /** Runs the waiting save now (before closing, or when the tab is hidden), so no edit is left behind. */
   const flushSave = useCallback(() => {
@@ -452,7 +452,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
         return;
       }
       clearance.current = gate.clearance;
-      savedClearance.current = gate.bypass ? null : gate.clearance;
+      savedClearance.current = gate.bypass && !team?.isTest ? null : gate.clearance;
       const video = { file: gfile, resolution, clearance: gate.clearance };
       const runSetup: GameSetup = { ...setup };
 
@@ -554,7 +554,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
     <div ref={rootRef}>
       {bypassToken && !testMode && (
         <p role="status" className="mb-5 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
-          <span aria-hidden="true">✅</span> Owner code accepted. The Roslyn check is skipped for this run, so nothing from it can be saved or counted toward a season.
+          <span aria-hidden="true">✅</span> {team?.isTest ? "Owner code accepted. The Roslyn check is skipped for this run. This is a test team, so the game is saved here and counts toward this test team's season only." : "Owner code accepted. The Roslyn check is skipped for this run, so nothing from it can be saved or counted toward a season."}
         </p>
       )}
       {testMode && (

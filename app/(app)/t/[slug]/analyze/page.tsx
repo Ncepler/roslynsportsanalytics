@@ -5,7 +5,7 @@ import { NoStats } from "@/components/nav/no-stats";
 import { requireMember } from "@/lib/auth/server";
 import { listTeamGames } from "@/lib/db/games";
 import { getTeamBySlug, tryDb } from "@/lib/db/read";
-import { hasStats, teamName } from "@/lib/teams/options";
+import { hasStats, TEST_GENDER, teamName } from "@/lib/teams/options";
 
 export const metadata: Metadata = { title: "Analyze a game · Roslyn Film Analyzer" };
 
@@ -21,7 +21,7 @@ async function Analyze({ params }: { params: PageProps<"/t/[slug]/analyze">["par
   if (!hasStats(team.sport)) return <NoStats />;
   const games = await tryDb(() => listTeamGames(team.id));
   if (!games.ok) return <p role="alert" className="text-sm text-warning-text">{games.message}</p>;
-  return <AnalysisHub team={{ id: team.id, slug: team.slug, sport: team.sport, name: teamName(team) }} {...games.data} />;
+  return <AnalysisHub team={{ id: team.id, slug: team.slug, sport: team.sport, name: teamName(team), isTest: team.gender === TEST_GENDER }} {...games.data} />;
 }
 
 export default function AnalyzePage({ params }: PageProps<"/t/[slug]/analyze">) {
