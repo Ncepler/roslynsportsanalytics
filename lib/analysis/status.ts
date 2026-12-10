@@ -49,7 +49,7 @@ export function statusText(i: StatusInput & { step: number }): string {
   if (i.hasResults) {
     if (!i.savable) return "Done · results are in this tab only";
     if (i.saved) return "Done · saved to the season";
-    return i.saveFailed ? "Needs you: it didn't save, press Save game" : "Needs you: review and save";
+    return i.saveFailed ? "Needs you: it didn't save, make a change to try again" : "Needs you: review the results";
   }
   if (i.step <= 0) return "Needs you: choose a video";
   if (i.step === 1) return "Needs you: trim the video";
