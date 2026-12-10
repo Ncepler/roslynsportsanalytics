@@ -99,13 +99,18 @@ export function possessionLogSchema(sport: SportConfig, statIds: string[]) {
             },
             confidence: { type: "string", enum: ["high", "medium", "low"] },
             note: nullable("string"),
+            scoreAfter: nullable("object", {
+              description: "The score shown on the scoreboard right after this possession ended (read it off the scoreboard, do not work it out), or null if the scoreboard is not readable at that moment.",
+              properties: { roslyn: nullable("integer"), opponent: nullable("integer") },
+              required: ["roslyn", "opponent"],
+            }),
           },
-          required: ["team", "quarter", "clockStart", "clockEnd", "videoStart", "videoEnd", "context", "events", "confidence", "note"],
+          required: ["team", "quarter", "clockStart", "clockEnd", "videoStart", "videoEnd", "context", "events", "confidence", "note", "scoreAfter"],
         },
       },
       scoreboard: {
         type: "array",
-        description: "Scoreboard readings: at least one per period (near its end) and any time the score is clearly visible after a change.",
+        description: "Scoreboard readings: one right after every change in the score, and at least one every 60 seconds of game time.",
         items: {
           type: "object",
           properties: {
@@ -154,7 +159,8 @@ export function possessionLogPrompt(sport: SportConfig, setup: GameSetup, segmen
     "Rules:",
     "- Do not add up, total, or average anything. Only record individual events.",
     "- If you cannot see or read something (a jersey number, the clock, whether a shot went in), use null and explain in the possession's note or in warnings. Omission beats a guess.",
-    "- Read quarter, clock, and score from the scoreboard graphic. Record scoreboard readings near the end of each period and whenever the score is clearly visible after it changes.",
+    "- Read quarter, clock, and score from the scoreboard graphic. The scoreboard is usually visible the whole game, so use it constantly: for EVERY possession fill scoreAfter with the score the scoreboard shows right after that possession ended (copy the digits, never work them out from the shots you logged). Also add a scoreboard reading right after every change in the score and at least one every 60 seconds.",
+    "- The scoreboard is the truth for points. If the score goes up and you did not log the made shot that caused it, look again and log that shot; if you logged a made shot and the score did not change, it was not made.",
     "- Set confidence to low when the camera angle, a cut, or players blocking the view made the possession hard to follow.",
     "- Each event's description is one short line a person can check against the video.",
   ]

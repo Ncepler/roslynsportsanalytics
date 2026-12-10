@@ -43,6 +43,8 @@ export type Possession = {
   events: LogEvent[];
   confidence: Confidence;
   note: string | null;
+  /** The scoreboard's score read right after this possession ended (both numbers, or null). Checked against the logged points. */
+  scoreAfter?: { roslyn: number; opponent: number } | null;
 };
 
 export type ScoreboardReading = {

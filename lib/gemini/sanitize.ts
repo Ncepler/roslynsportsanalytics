@@ -158,7 +158,18 @@ export function cleanPossession(raw: unknown, sport: SportConfig, stats: { dropp
     events,
     confidence: doubt.doubtful ? "low" : confidence,
     note: text(p.note),
+    scoreAfter: cleanScore(p.scoreAfter),
   };
+}
+
+/** A score read off the scoreboard: both numbers whole and sensible, or nothing. */
+function cleanScore(raw: unknown): { roslyn: number; opponent: number } | null {
+  const o = obj(raw);
+  if (!o) return null;
+  const a = num(o.roslyn);
+  const b = num(o.opponent);
+  const ok = (n: number | null): n is number => n !== null && Number.isInteger(n) && n >= 0 && n <= 300;
+  return ok(a) && ok(b) ? { roslyn: a, opponent: b } : null;
 }
 
 function cleanReading(raw: unknown, sport: SportConfig): ScoreboardReading | null {

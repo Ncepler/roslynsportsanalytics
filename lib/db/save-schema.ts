@@ -79,7 +79,7 @@ export const saveBody = z
     opp_score: score,
     stat_ids: z.array(z.string().max(60)).max(60),
     starters: z.array(jersey).max(12),
-    log: z.object({ possessions: z.array(possession).max(600), scoreboard: z.array(reading).max(400) }),
+    log: z.object({ possessions: z.array(possession).max(600), scoreboard: z.array(reading).max(800) }),
   })
   .refine((b) => Boolean(b.game_id) !== Boolean(b.quick), { message: "Choose a game or add one." })
   // Editing a saved game skips the Roslyn-game check, so it may only ever touch an existing game, never create one.
