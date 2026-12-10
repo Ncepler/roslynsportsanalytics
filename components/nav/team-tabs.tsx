@@ -4,12 +4,13 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 
 // Tabs inside a team. Switching is instant (CLAUDE.md section 19: no animation on tab switches).
-export function TeamTabs({ slug }: { slug: string }) {
+export function TeamTabs({ slug, basketball = false }: { slug: string; basketball?: boolean }) {
   const pathname = usePathname();
   const base = `/t/${slug}`;
   const tabs = [
     { href: base, label: "Schedule" },
     { href: `${base}/analyze`, label: "Analyze a game" },
+    ...(basketball ? [{ href: `${base}/sheets`, label: "Season sheets" }] : []),
   ];
   return (
     <nav aria-label="Team" className="-mx-1 flex overflow-x-auto border-b border-border [scrollbar-width:none]">

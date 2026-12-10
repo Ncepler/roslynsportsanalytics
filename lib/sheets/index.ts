@@ -169,6 +169,36 @@ export function plusMinusSheet(log: PossessionLog, starters: string[]): Sheet {
   };
 }
 
+/** Columns of the club's Roslyn Offense / Roslyn Defense sheets: the stat line without the efficiency column. */
+const clubCells = (l: StatLine, t: Tracked): Cell[] => lineCells(l, t).slice(0, 14);
+
+function clubSheet(id: string, title: string, possessionLabel: string, s: ReturnType<typeof summaryByContext>, tracked: Tracked): Sheet {
+  const rows: Cell[][] = s.rows.map((r) => [r.line.possessions, r.context, ...clubCells(r.line, tracked)]);
+  if (s.unknown.possessions > 0) rows.push([s.unknown.possessions, "Unclassified", ...clubCells(s.unknown, tracked)]);
+  rows.push(["Team Totals:", null, ...clubCells(s.total, tracked)]);
+  return {
+    id,
+    title,
+    header: [
+      [possessionLabel, "vs (M,Z,F)", "2-Point FG", null, "3-Point FG", null, "Free Throw", null, "Rebounds", null, "Assists", "Steals", "Blocks", "Turnovers", "Fouls", "Total Points"],
+      [null, null, "Att.", "Made", "Att.", "Made", "Att.", "Made", "Off.", "Def.", null, null, null, null, null, null],
+    ],
+    rows,
+  };
+}
+
+/** The club's "Roslyn Offense" sheet: Roslyn's possessions and stats against man, zone and fast break (basketball). */
+export const clubOffenseSheet = (log: PossessionLog, tracked: Tracked): Sheet =>
+  clubSheet("club-offense", "Roslyn Offense", "Offensive Possession #", summaryByContext(log, "roslyn"), tracked);
+
+/**
+ * The club's "Roslyn Defense" sheet. Built as the mirror of the offense sheet: the opponent's possessions and stats
+ * against Roslyn's defense, split by what Roslyn was defending (man, zone, fast break). Open question for Noah:
+ * whether steals, blocks and fouls here should be Roslyn's own defensive actions instead.
+ */
+export const clubDefenseSheet = (log: PossessionLog, tracked: Tracked): Sheet =>
+  clubSheet("club-defense", "Roslyn Defense", "Defensive Possession #", summaryByContext(log, "opponent"), tracked);
+
 export function allSheets(log: PossessionLog, statIds: string[], awayName: string, sportId = "basketball", starters: string[] = []): Sheet[] {
   const tracked: Tracked = (id) => statIds.includes(id);
   if (sportId === "ice-hockey") return [hockeyShots(log, awayName || "Opponent")];

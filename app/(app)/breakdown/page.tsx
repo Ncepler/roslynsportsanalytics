@@ -19,6 +19,7 @@ const FLOW = [
   { who: "Temporary Vercel storage", what: "Holds the video for the few minutes it takes to hand it to the AI, then deletes it. Leftovers are swept after an hour.", keeps: "Deleted in minutes" },
   { who: "Google Gemini (watches the video)", what: "Watches the video and writes a log of what happened. The video is deleted from Gemini as soon as the run ends.", keeps: "Deleted right after (auto-delete at 48 h at the latest)" },
   { who: "Google Gemini again (Season summary only)", what: "Receives only numbers the code already calculated (like points per possession by game) and writes a short plain-English summary. It never sees video, faces, or player names.", keeps: "Numbers only" },
+  { who: "Uploaded game sheets (optional)", what: "An Excel file of the club's hand-filled Offense and Defense sheets is read by the site's own code. A picture or PDF of a sheet is read by Google Gemini. Either way the file is thrown away right after it is read; only the numbers you check and save are kept, never names.", keeps: "Numbers only" },
   { who: "The club's Supabase database", what: "Keeps the teams, seasons, schedules and each reviewed game log (one row per possession: counts, clock readings and jersey numbers). Tables, totals and trends are worked out from the log whenever they are shown.", keeps: "Numbers and team names only, until an admin deletes them" },
 ];
 
