@@ -6,6 +6,7 @@ import { clipName } from "@/lib/client/clip-name";
 import { scoreStrip, teamCompare } from "@/lib/derive/game-stats";
 import type { PossessionLog } from "@/lib/gemini/log-types";
 import { getSport } from "@/lib/sports";
+import { PaceOfPlay } from "./pace-of-play";
 import { ShotChart } from "./shot-chart";
 import { StrategyNotes } from "./strategy-notes";
 import { TeamStatsCompare } from "./team-stats-compare";
@@ -80,6 +81,11 @@ export function GameStatsView({ log, sportId, statIds, away: awayFull, demo = fa
       <Block title="Team stats">
         <TeamStatsCompare rows={rows} away={away} />
       </Block>
+      {(sportId === "basketball" || sportId === "lacrosse") && (
+        <Block title="Pace of play">
+          <PaceOfPlay log={log} sportId={sportId} away={away} />
+        </Block>
+      )}
       {showChart && (
         <Block title="Shot chart">
           <ShotChart log={log} sportId={sportId} away={away} />
