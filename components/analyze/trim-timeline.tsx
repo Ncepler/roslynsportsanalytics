@@ -14,6 +14,9 @@ type Handle = "start" | "end";
 const MIN_GAP_SECONDS = 5;
 const FLICK_PX_PER_S = 900;
 
+/** The most a handle can be pulled past its limit is about half of this, so it never crosses the other handle or leaves the bar. */
+const RUBBER_BAND_PX = 48;
+
 /** Apple's rubber-band: resistance grows the further past the edge. */
 function rubberband(overshoot: number, dimension: number, c = 0.55) {
   return (overshoot * dimension * c) / (dimension + c * Math.abs(overshoot));
@@ -123,7 +126,7 @@ export function TrimTimeline({
     const hiPx = toPx(hi);
     const clampedPx = Math.min(hiPx, Math.max(loPx, rawPx));
     const overshoot = rawPx - clampedPx;
-    setOver((o) => ({ ...o, [d.handle]: overshoot === 0 ? 0 : rubberband(overshoot, width) }));
+    setOver((o) => ({ ...o, [d.handle]: overshoot === 0 ? 0 : rubberband(overshoot, RUBBER_BAND_PX) }));
     const t = toTime(clampedPx);
     if (Math.abs(t - value[d.handle]) > 0.01) onChange({ ...value, [d.handle]: t });
     d.history.push({ x: e.clientX, t: e.timeStamp });
