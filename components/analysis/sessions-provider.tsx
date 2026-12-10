@@ -20,7 +20,7 @@ import type { ReopenedGame } from "@/lib/client/save";
 
 const AnalyzeFlow = dynamic(() => import("@/components/analyze/analyze-flow").then((m) => m.AnalyzeFlow), { ssr: false, loading: () => <p className="text-muted">Loading…</p> });
 
-export type SessionTeam = { id: string; slug: string; sport: string; name: string };
+export type SessionTeam = { id: string; slug: string; sport: string; name: string; /** A hidden test team: runs that skipped the Roslyn check may be saved here. */ isTest?: boolean };
 export type SessionGame = { id: string | null; opponent: string; date: string; homeAway: "home" | "away"; reopened: boolean; scores: { roslyn: number | null; opponent: number | null } };
 export type Session = {
   key: string;
@@ -220,7 +220,7 @@ export function SessionViews() {
               </p>
             )}
             <AnalyzeFlow
-              team={{ id: s.team.id, slug: s.team.slug, sport: s.team.sport }}
+              team={{ id: s.team.id, slug: s.team.slug, sport: s.team.sport, isTest: s.team.isTest }}
               initialGame={s.game}
               initialReopen={s.reopen ?? undefined}
               claimToken={s.claimToken ?? undefined}

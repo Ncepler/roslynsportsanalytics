@@ -4,6 +4,7 @@ import { verifyToken } from "@/lib/auth/session";
 import { getTeam, saveAnalysis } from "@/lib/db/games";
 import { parse } from "@/lib/db/schemas";
 import { saveBody } from "@/lib/db/save-schema";
+import { TEST_GENDER } from "@/lib/teams/options";
 import type { Clearance } from "@/lib/gemini/gate";
 
 export const maxDuration = 30;
@@ -17,10 +18,11 @@ export async function POST(request: Request) {
     const body = parse(saveBody, await readJson(request));
     if (!body.reopen) {
       const clearance = (await verifyToken(body.clearance)) as Clearance | null;
-      if (!clearance || clearance.t !== "clear" || clearance.bypass) {
+      const team = await getTeam(body.team_id);
+      // The owner's bypass pass is accepted only for a hidden test team (gender "test"), so a skipped check can never reach a real team's season.
+      if (!clearance || clearance.t !== "clear" || (clearance.bypass && team.gender !== TEST_GENDER)) {
         return jsonError(403, "Only games that passed the Roslyn-game check can be saved. Test runs are never saved.");
       }
-      const team = await getTeam(body.team_id);
       if (clearance.sport !== team.sport) return jsonError(403, "That check was for a different sport.");
     }
     const model = process.env.GEMINI_MODEL || "gemini";
