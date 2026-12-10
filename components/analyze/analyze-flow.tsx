@@ -611,7 +611,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
                 Test results. Nothing here is saved or counted toward any game or season.
               </p>
             )}
-            <RegistryReview log={registryLog} onLog={setRegistryLog} setup={setup} onSeek={seek} demo={demo} />
+            <RegistryReview log={registryLog} onLog={setRegistryLog} setup={setup} onSeek={seek} demo={demo} usage={run.phase === "done" ? run.usage : null} raw={run.phase === "done" ? run.raw : []} />
           </>
         )}
         {step === 4 && log && (
