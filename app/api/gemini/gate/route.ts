@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const sport = typeof body?.sportId === "string" ? gateSportOf(body.sportId) : undefined;
     if (!sport) return jsonError(400, "Unknown sport.");
 
-    // Owner unlock (app/api/admin/unlock): skips the AI look. The pass is marked
+    // Owner unlock (app/api/gemini/unlock): skips the AI look. The pass is marked
     // `bypass`, and saving a game refuses bypassed passes, so a bypassed run can
     // never become a real game or season data.
     if (typeof body?.adminToken === "string" && (await verifyOwnerToken(body.adminToken))) {

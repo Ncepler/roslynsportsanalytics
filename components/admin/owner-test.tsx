@@ -18,7 +18,7 @@ export function OwnerTest() {
     setBusy(true);
     setFailed(false);
     try {
-      const r = (await (await fetch("/api/admin/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) })).json()) as { ok?: boolean; token?: string };
+      const r = (await (await fetch("/api/gemini/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code }) })).json()) as { ok?: boolean; token?: string };
       if (r.ok && r.token) setToken(r.token);
       else setFailed(true);
     } catch {

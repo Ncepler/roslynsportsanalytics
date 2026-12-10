@@ -16,7 +16,7 @@ const FIRST_ROWS = 15;
  * toward; this screen counts them (code does all counting) so every selected stat shows up, including ones the AI
  * found nothing for. Percentages need more than event counts and are not computed here.
  */
-export function RegistryReview({ log, onLog, setup, onSeek, demo }: { log: RegistryLog; onLog: (l: RegistryLog) => void; setup: GameSetup; onSeek: (t: number) => void; demo: boolean }) {
+export function RegistryReview({ log, onLog, setup, onSeek, demo, usage = null, raw = [] }: { log: RegistryLog; onLog: (l: RegistryLog) => void; setup: GameSetup; onSeek: (t: number) => void; demo: boolean; /** Tokens used by the run, shown under "Run details". */ usage?: { inputTokens: number; outputTokens: number } | null; /** The AI's raw replies, shown under "Run details". */ raw?: string[] }) {
   const sport = getRegistrySport(setup.sportId)!;
   const away = clipName(setup.awayName || "Opponent");
   const [showAll, setShowAll] = useState(false);
@@ -143,6 +143,20 @@ export function RegistryReview({ log, onLog, setup, onSeek, demo }: { log: Regis
         )}
         {log.events.length === 0 && <p className="mt-3 text-sm text-muted">The AI didn&apos;t log any events in this video.</p>}
       </section>
+
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-muted">Run details (raw AI output, tokens)</summary>
+        {usage && (
+          <p className="mt-2 tabular-nums text-muted">
+            Input tokens: {usage.inputTokens.toLocaleString()} · Output tokens: {usage.outputTokens.toLocaleString()}
+          </p>
+        )}
+        {raw.map((r, i) => (
+          <pre key={i} className="mt-2 max-h-80 overflow-auto rounded-[0.625rem] bg-surface-sunken p-3 text-xs">
+            {r}
+          </pre>
+        ))}
+      </details>
     </div>
   );
 }

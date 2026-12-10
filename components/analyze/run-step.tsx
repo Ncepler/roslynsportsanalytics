@@ -218,7 +218,7 @@ export function RunStep({
             <div className="mt-1 grid gap-2 sm:grid-cols-2">
               {(
                 [
-                  ["low", "Standard (recommended)", "Like watching on a phone. Fine for shots, turnovers, and the score. Might miss small jersey numbers."],
+                  ["low", "Standard (recommended)", "Like watching on a phone. Fine for most plays and the score. Might miss small jersey numbers."],
                   ["high", "High detail", "Like watching on a big TV. Reads jersey numbers and the scoreboard better. Takes longer and uses more of the club's AI budget."],
                 ] as const
               ).map(([value, title, desc]) => (
@@ -258,7 +258,7 @@ export function RunStep({
           )}
           <p className="hint mt-2">
             {estimate?.measured ? "Based on Gemini's real token count for this video." : "Rough guess until the upload finishes and Gemini counts the video."}{" "}
-            Prices are unverified. Runs in {segments} {segments === 1 ? "part" : "parts"}
+            The cost is an estimate from Google&apos;s published prices. Runs in {segments} {segments === 1 ? "part" : "parts"}
             {passes > 1 ? `, ${passes} passes each (the AI watches each part ${passes} times, once per group of stats)` : ""}.
           </p>
 
