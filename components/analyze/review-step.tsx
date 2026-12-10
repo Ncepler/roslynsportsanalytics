@@ -36,7 +36,7 @@ const INITIAL_ROWS = 5;
 const pct = (v: number | null) => (v === null ? "–" : `${(v * 100).toFixed(1)}%`);
 const num = (v: number | null, d = 2) => (v === null ? "–" : v.toFixed(d));
 
-type SaveProp = { saved: boolean; onSave: (sheets: Sheet[], opts: SaveOptions) => Promise<void>; scores: { roslyn: number | null; opponent: number | null }; reopened: boolean; scheduleHref: string };
+type SaveProp = { saved: boolean; saving: boolean; error: string | null; /** False when this run can never be saved (the owner test). */ canSave: boolean; onScores: (scores: SaveOptions) => void; scores: { roslyn: number | null; opponent: number | null }; reopened: boolean; scheduleHref: string };
 
 export function ReviewStep({
   log,
@@ -138,7 +138,7 @@ export function ReviewStep({
         <p className="hint mt-1">
           Click a row to jump the video there. Rows marked <span className="font-medium text-warning-text">Check</span> are low-confidence or in a quarter that failed the scoreboard check.
         </p>
-        <fieldset disabled={save?.saved} className="min-w-0 border-0 p-0">
+        <fieldset className="min-w-0 border-0 p-0">
           <PossessionEditor log={log} flagged={flagged} away={away} lax={lax} onSeek={onSeek} onChange={updatePossession} />
         </fieldset>
       </section>
@@ -154,7 +154,7 @@ export function ReviewStep({
         </div>
       </section>
 
-      {save && <SaveGame sheets={sheets} flagged={flagged.length > 0} save={save} />}
+      {save && <SaveStatus save={save} />}
 
       <details className="text-sm">
         <summary className="cursor-pointer font-medium text-muted">Run details (raw AI output, tokens)</summary>
@@ -717,58 +717,63 @@ export type SaveOptions = { roslyn: number | null; opponent: number | null };
 
 const toScore = (v: string): number | null => (v.trim() === "" || !/^\d{1,3}$/.test(v.trim()) ? null : Number(v.trim()));
 
-function SaveGame({ sheets, flagged, save }: { sheets: Sheet[]; flagged: boolean; save: SaveProp }) {
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+function SaveStatus({ save }: { save: SaveProp }) {
   const [roslyn, setRoslyn] = useState(save.scores.roslyn?.toString() ?? "");
   const [opponent, setOpponent] = useState(save.scores.opponent?.toString() ?? "");
-
-  async function run() {
-    const warning = flagged ? "Some quarters still fail the scoreboard check. " : "";
-    if (!window.confirm(`${warning}${save.reopened ? "Save your changes? This replaces what was saved for this game." : "Save this game to the schedule?"}`)) return;
-    setPending(true);
-    setError(null);
-    try {
-      await save.onSave(sheets, { roslyn: toScore(roslyn), opponent: toScore(opponent) });
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the game. Try again.");
-    }
-    setPending(false);
-  }
+  const change = (r: string, o: string) => save.onScores({ roslyn: toScore(r), opponent: toScore(o) });
 
   return (
     <section>
-      <h2 className="text-xl font-semibold tracking-[-0.01em]">Save this game</h2>
-      {save.saved ? (
-        <p role="status" className="mt-2 font-medium">
-          Saved.{" "}
-          <Link href={save.scheduleHref} className="text-accent underline underline-offset-2">
+      <h2 className="text-xl font-semibold tracking-[-0.01em]">This game</h2>
+      <p role="status" className={`mt-2 font-medium ${save.error ? "text-danger" : ""}`}>
+        {save.error
+          ? `Not saved: ${save.error}`
+          : save.saving
+            ? "Saving…"
+            : save.saved
+              ? "Saved. Every change you make saves by itself."
+              : save.canSave
+                ? "Saves by itself as soon as the analysis is done and after every change."
+                : "This run can't be saved."}{" "}
+        {save.saved && !save.saving && !save.error && (
+          <Link href={save.scheduleHref} className="font-normal text-accent underline underline-offset-2">
             Back to the schedule
           </Link>
-          . You can open this game again from the Analyze tab to fix anything.
-        </p>
-      ) : (
-        <>
-          <p className="hint mt-1 max-w-[38rem]">
-            When the log looks right, save it. The tables are worked out from it whenever they are shown, and Season trends use it. The video and the player notes are never kept.
-          </p>
-          <fieldset className="mt-4">
-            <legend className="label">Final score (optional, type it only if you know it)</legend>
-            <div className="flex flex-wrap items-center gap-2">
-              <input aria-label="Roslyn final score" inputMode="numeric" className="field !w-24 tabular-nums" placeholder="Roslyn" value={roslyn} onChange={(e) => setRoslyn(e.target.value)} maxLength={3} />
-              <span aria-hidden className="text-muted">
-                to
-              </span>
-              <input aria-label="Opponent final score" inputMode="numeric" className="field !w-24 tabular-nums" placeholder="Them" value={opponent} onChange={(e) => setOpponent(e.target.value)} maxLength={3} />
-            </div>
-          </fieldset>
-          <button type="button" className="btn btn-primary mt-4" disabled={pending} onClick={() => void run()}>
-            {pending ? "Saving…" : save.reopened ? "Save changes" : "Save game"}
-          </button>
-          <p role="alert" className="mt-2 min-h-5 text-sm text-danger">
-            {error}
-          </p>
-        </>
+        )}
+      </p>
+      {save.canSave && (
+        <fieldset className="mt-4">
+          <legend className="label">Final score (optional, type it only if you know it)</legend>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              aria-label="Roslyn final score"
+              inputMode="numeric"
+              className="field !w-24 tabular-nums"
+              placeholder="Roslyn"
+              value={roslyn}
+              onChange={(e) => {
+                setRoslyn(e.target.value);
+                change(e.target.value, opponent);
+              }}
+              maxLength={3}
+            />
+            <span aria-hidden className="text-muted">
+              to
+            </span>
+            <input
+              aria-label="Opponent final score"
+              inputMode="numeric"
+              className="field !w-24 tabular-nums"
+              placeholder="Them"
+              value={opponent}
+              onChange={(e) => {
+                setOpponent(e.target.value);
+                change(roslyn, e.target.value);
+              }}
+              maxLength={3}
+            />
+          </div>
+        </fieldset>
       )}
     </section>
   );

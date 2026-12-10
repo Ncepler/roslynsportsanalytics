@@ -1,13 +1,12 @@
 "use client";
 
 import { NO_VIDEO_SECONDS } from "@/lib/demo/constants";
-import { autoSaveScore } from "@/lib/analysis/final-score";
+import { autoSaveScore, type FinalScore } from "@/lib/analysis/final-score";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { typeKey, type TypedCode } from "@/lib/client/typed-code";
 import { ApiError, type GeminiFile } from "@/lib/client/api";
 import { saveGameToTeam, type ReopenedGame } from "@/lib/client/save";
 import { deriveStatus, statusText, type SessionStatus } from "@/lib/analysis/status";
-import type { Sheet } from "@/lib/sheets";
 import { realBackend, type Backend } from "@/lib/client/backend";
 import type { Resolution } from "@/lib/client/run";
 import { keptRanges, planSegments, totalSeconds } from "@/lib/client/segments";
@@ -21,7 +20,7 @@ import { defaultStatIds, getSport, SPORTS, usesPossessionLog } from "@/lib/sport
 import { planChunks } from "@/lib/sports/request-builder";
 import type { RegistryLog } from "@/lib/sports/registry-log";
 import { RegistryReview } from "./registry-review";
-import { ReviewStep, type SaveOptions } from "./review-step";
+import { ReviewStep } from "./review-step";
 import { RunStep, type RunState } from "./run-step";
 import { SetupStep } from "./setup-step";
 import { StepIndicator, type StepIndex } from "./step-indicator";
@@ -162,10 +161,48 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
     onSaved?.();
   }
 
-  async function saveGame(_sheets: Sheet[], opts: SaveOptions) {
-    if (!log) return;
-    await persist(log, { roslyn: opts.roslyn, opponent: opts.opponent, starters: starterNumbers, statIds: setup.statIds, auto: false });
+  /** The final score a person typed (kept between edits). Blank falls back to the scoreboard's last reading. */
+  const typedScores = useRef<FinalScore>(initialGame?.scores ?? { roslyn: null, opponent: null });
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingSave = useRef<(() => Promise<void>) | null>(null);
+  const saveChain = useRef<Promise<void>>(Promise.resolve());
+  const canSave = !testMode && !bypassToken && !demo;
+
+  /** Runs the waiting save now (before closing, or when the tab is hidden), so no edit is left behind. */
+  const flushSave = useCallback(() => {
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = null;
+    const run = pendingSave.current;
+    pendingSave.current = null;
+    if (run) saveChain.current = saveChain.current.then(run);
+  }, []);
+
+  /** Every change to the log (or the typed score) saves the game by itself a moment later; later changes replace earlier ones. */
+  function queueSave(nextLog: PossessionLog, scores?: FinalScore) {
+    if (scores) typedScores.current = scores;
+    if (!game || !team || !canSave) return;
+    if (!game.reopened && !savedClearance.current && savedGameId === null) return; // never passed the Roslyn check: nothing to save
+    setSaving(true);
+    setSaveFailed(null);
+    pendingSave.current = async () => {
+      const score = autoSaveScore(typedScores.current, nextLog.scoreboard);
+      try {
+        await persist(nextLog, { roslyn: score.roslyn, opponent: score.opponent, starters: starterNumbers, statIds: setup.statIds, auto: false });
+      } catch (err) {
+        setSaved(false);
+        setSaveFailed(err instanceof Error ? err.message : "Couldn't save the game.");
+      }
+      setSaving(false);
+    };
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(flushSave, 1200);
   }
+
+  useEffect(() => {
+    const onHide = () => document.visibilityState === "hidden" && flushSave();
+    document.addEventListener("visibilitychange", onHide);
+    return () => document.removeEventListener("visibilitychange", onHide);
+  }, [flushSave]);
 
   const go = useCallback((s: StepIndex) => {
     setStep(s);
@@ -303,7 +340,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   }, [listening]);
 
   // Leaving the page (close, reload, another site) loses an unsaved run: ask first, and give the game back if they go.
-  const unsaved = (run.phase !== "idle" && run.phase !== "error" && run.phase !== "rejected" && run.phase !== "done") || ((log !== null && !saved && !game?.reopened) || registryLog !== null);
+  const unsaved = (run.phase !== "idle" && run.phase !== "error" && run.phase !== "rejected" && run.phase !== "done") || ((log !== null && !saved && !game?.reopened) || saving || registryLog !== null);
   useEffect(() => {
     if (!unsaved) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -539,7 +576,8 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
               onClick={() => {
                 const running = run.phase !== "idle" && run.phase !== "error" && run.phase !== "rejected" && run.phase !== "done";
                 if ((running || (registryLog !== null) || (log !== null && !saved && !game.reopened)) && !window.confirm("Close this analysis? Anything that isn't saved is lost.")) return;
-                onClose();
+                flushSave(); // an edit made a moment ago is saved before this closes
+                void saveChain.current.then(onClose);
               }}
             >
               {saved || game.reopened ? "Close" : "Close this analysis"}
@@ -656,12 +694,12 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
           <>
             {autoSaved && saved && (
               <p role="status" className="mb-6 rounded-[0.75rem] border border-border bg-surface-sunken px-4 py-3 text-sm">
-                <span className="font-medium">Saved automatically.</span> This game&apos;s stats are in the database and Season trends already include them. Nobody has checked the AI&apos;s log yet: look it over, fix any row that&apos;s wrong, and press Save game to replace the saved version.
+                <span className="font-medium">Saved automatically.</span> This game&apos;s stats are in the database and Season trends already include them. Nobody has checked the AI&apos;s log yet: look it over and fix any row that&apos;s wrong. Every fix saves by itself.
               </p>
             )}
             {saveFailed && (
               <p role="alert" className="mb-6 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
-                The game didn&apos;t save by itself ({saveFailed}). The results below are still here: press Save game.
+                The game didn&apos;t save ({saveFailed}). The results below are still here; the next change you make tries again.
               </p>
             )}
             {noSave && (
@@ -676,11 +714,10 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
             )}
             <ReviewStep log={log} onLog={(next) => {
                 setLog(next);
-                // A fix after saving brings the save button back, so the fix isn't lost.
-                setSaved(false);
                 setDirty(true);
                 setAutoSaved(false);
-              }} setup={setup} starters={starterNumbers} demo={demo} onSeek={seek} playerNotes={notes} save={game && team ? { saved, onSave: saveGame, scores: game.scores, reopened: game.reopened, scheduleHref: `/t/${team.slug}` } : undefined} usage={run.phase === "done" ? run.usage : null} raw={run.phase === "done" ? run.raw : []} />
+                queueSave(next); // saved by itself a moment after the last change
+              }} setup={setup} starters={starterNumbers} demo={demo} onSeek={seek} playerNotes={notes} save={game && team ? { saved, saving, error: saveFailed, canSave, onScores: (s) => queueSave(log, s), scores: game.scores, reopened: game.reopened, scheduleHref: `/t/${team.slug}` } : undefined} usage={run.phase === "done" ? run.usage : null} raw={run.phase === "done" ? run.raw : []} />
           </>
         )}
       </div>
