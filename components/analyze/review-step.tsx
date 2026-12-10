@@ -1,6 +1,7 @@
 "use client";
 
 import { AccuracyNote } from "@/components/accuracy-note";
+import { clipName } from "@/lib/client/clip-name";
 import { GameStatsView } from "@/components/game/game-stats-view";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
@@ -63,7 +64,7 @@ export function ReviewStep({
   raw: string[];
 }) {
   const on = (id: string) => setup.statIds.includes(id);
-  const away = setup.awayName || "Opponent";
+  const away = clipName(setup.awayName || "Opponent");
   const checks = useMemo(() => scoreboardCheck(log), [log]);
   const flagged = flaggedQuarters(checks);
   // Goal sports (lacrosse, hockey) label shots as goals and have no free throws.

@@ -81,6 +81,7 @@ function ColorPicker({ value, onChange, invalid }: { value: string; onChange: (v
       </div>
       {other && (
         <input
+          maxLength={30}
           className="field mt-2 sm:max-w-xs"
           autoFocus
           value={value}
@@ -168,12 +169,12 @@ export function SetupStep({ setup, onChange, onNext, onBack, locked = false }: {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="label">Opponent</span>
-            <input ref={nameRef} className="field" readOnly={locked} value={setup.awayName} placeholder="e.g. Port Washington" aria-invalid={(tried && missing.awayName) || undefined} onChange={(e) => set("awayName", e.target.value)} />
+            <input ref={nameRef} className="field" maxLength={80} readOnly={locked} value={setup.awayName} placeholder="e.g. Port Washington" aria-invalid={(tried && missing.awayName) || undefined} onChange={(e) => set("awayName", e.target.value)} />
             {err("awayName", "Enter the other team.")}
           </label>
           <label className="block">
             <span className="label">Their jerseys</span>
-            <input ref={awayColorRef} className="field" value={setup.awayColor} placeholder="e.g. navy" aria-invalid={(tried && missing.awayColor) || undefined} onChange={(e) => set("awayColor", e.target.value)} />
+            <input ref={awayColorRef} className="field" maxLength={30} value={setup.awayColor} placeholder="e.g. navy" aria-invalid={(tried && missing.awayColor) || undefined} onChange={(e) => set("awayColor", e.target.value)} />
             {err("awayColor", "Enter their color.")}
           </label>
         </div>
@@ -183,11 +184,11 @@ export function SetupStep({ setup, onChange, onNext, onBack, locked = false }: {
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <label className="block">
               <span className="label">Roslyn numbers</span>
-              <input className="field tabular-nums" value={setup.roslynRoster} placeholder="3, 5, 11, 23" onChange={(e) => set("roslynRoster", e.target.value)} />
+              <input className="field tabular-nums" maxLength={120} value={setup.roslynRoster} placeholder="3, 5, 11, 23" onChange={(e) => set("roslynRoster", e.target.value)} />
             </label>
             <label className="block">
               <span className="label">Opponent numbers</span>
-              <input className="field tabular-nums" value={setup.awayRoster} placeholder="1, 4, 10, 22" onChange={(e) => set("awayRoster", e.target.value)} />
+              <input className="field tabular-nums" maxLength={120} value={setup.awayRoster} placeholder="1, 4, 10, 22" onChange={(e) => set("awayRoster", e.target.value)} />
             </label>
           </div>
           <p className="hint mt-2">Numbers only, no names. Helps the AI read jerseys.</p>

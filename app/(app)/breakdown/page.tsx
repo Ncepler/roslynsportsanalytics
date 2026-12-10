@@ -92,7 +92,7 @@ export default function BreakdownPage() {
 
       <h2 className="mt-10 text-[1.25rem] font-semibold tracking-[-0.015em]">Who pays</h2>
       <p className="mt-2 max-w-[40rem] text-muted">
-        The AI costs about fifty cents for a full-length game (a few cents for a short clip) at the current setting. It is paid for personally by the student who built the app, not with club
+        The AI costs roughly one to two dollars for a full-length basketball game (a few cents for a short clip) at the current setting. It is paid for personally by the student who built the app, not with club
         or school money.
       </p>
 

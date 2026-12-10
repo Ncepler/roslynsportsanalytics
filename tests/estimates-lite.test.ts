@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { estimate } from "@/lib/sports/estimate";
 import { getModel } from "@/lib/sports/models";
+import { clipName } from "@/lib/client/clip-name";
+import { passesNeeded } from "@/lib/gemini/prompt";
+import { defaultStatIds, getSport } from "@/lib/sports";
 import { modelForSport, SPORT_REGISTRY } from "@/lib/sports/registry";
 
 const lite = getModel("gemini-3.5-flash-lite")!;
@@ -35,5 +38,26 @@ describe("every sport runs on Flash-Lite and the estimates follow", () => {
       const b = estimate(s, flash, s.analysis.fps, s.analysis.footageMinutes, "2026-11-30").costUsd;
       expect(a).toBeLessThan(b);
     }
+  });
+});
+
+describe("what a whole basketball game costs: every pass watches the video again", () => {
+  it("basketball with every stat on is 3 passes, so a full game is about 3x the one-pass figure (about $1.4, not $0.47)", () => {
+    const config = getSport("basketball")!;
+    const passes = passesNeeded(config, defaultStatIds(config)).length;
+    expect(passes).toBe(3);
+    const b = SPORT_REGISTRY.find((s) => s.id === "basketball")!;
+    const one = estimate(b, lite, b.analysis.fps, b.analysis.footageMinutes, "2026-11-30").costUsd;
+    expect(r2(one * passes)).toBeGreaterThan(1.2);
+    expect(r2(one * passes)).toBeLessThan(1.6);
+  });
+});
+
+describe("clipName", () => {
+  it("leaves normal names alone and cuts runaway ones", () => {
+    expect(clipName("Port Washington")).toBe("Port Washington");
+    expect(clipName("Our Lady of Perpetual Help Regional")).toBe("Our Lady of Perpetual Help…");
+    expect(clipName("W".repeat(80)).length).toBeLessThanOrEqual(28);
+    expect(clipName("")).toBe("");
   });
 });

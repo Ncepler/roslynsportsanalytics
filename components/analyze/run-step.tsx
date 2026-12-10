@@ -252,7 +252,7 @@ export function RunStep({
           </dl>
           {plan && (
             <p className="mt-3 text-sm tabular-nums">
-              <span className="font-medium">{plan.modelName}</span> at {plan.fps} frame{plan.fps === 1 ? "" : "s"} per second. A full {plan.footageMinutes}-minute game is about ${plan.gameEstimateUsd.toFixed(2)}.
+              <span className="font-medium">{plan.modelName}</span> at {plan.fps} frame{plan.fps === 1 ? "" : "s"} per second. A full {plan.footageMinutes}-minute game is about ${plan.gameEstimateUsd.toFixed(2)}{plan.passes > 1 ? ` (the AI watches it ${plan.passes} times, once per group of stats)` : ""}.
               {plan.priceChangeNote && <span className="mt-1 block text-warning-text">{plan.priceChangeNote}</span>}
             </p>
           )}

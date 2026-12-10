@@ -36,7 +36,7 @@ export type UploadState =
 export type Estimate = { tokens: number; cost: number; seconds: number; measured: boolean } | null;
 
 /** What a run will use, read from the sport registry: shown above the Analyze button. */
-export type RunPlan = { modelName: string; fps: number; priceChangeNote: string | null; gameEstimateUsd: number; footageMinutes: number };
+export type RunPlan = { modelName: string; fps: number; priceChangeNote: string | null; gameEstimateUsd: number; footageMinutes: number; /** How many times the AI watches the video (each pass re-watches it, and each costs the same). */ passes: number };
 
 const noSubscribe = () => () => {};
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -327,8 +327,8 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   const plan: RunPlan | undefined = useMemo(() => {
     if (!today) return undefined;
     const g = registryEstimate(regSport, regModel, fps, regSport.analysis.footageMinutes, today);
-    return { modelName: regModel.displayName, fps, priceChangeNote: g.priceChange?.note ?? null, gameEstimateUsd: g.costUsd, footageMinutes: regSport.analysis.footageMinutes };
-  }, [regSport, regModel, fps, today]);
+    return { modelName: regModel.displayName, fps, priceChangeNote: g.priceChange?.note ?? null, gameEstimateUsd: g.costUsd * passCount, footageMinutes: regSport.analysis.footageMinutes, passes: passCount };
+  }, [regSport, regModel, fps, today, passCount]);
 
   const estimate: Estimate = useMemo(() => {
     if (watchedSeconds <= 0 || !today) return null;
