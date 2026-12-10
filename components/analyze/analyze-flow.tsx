@@ -291,7 +291,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
       if (!r.submit) return;
       void (async () => {
         try {
-          const res = (await (await fetch("/api/admin/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: r.submit }) })).json()) as { ok?: boolean; token?: string };
+          const res = (await (await fetch("/api/gemini/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: r.submit }) })).json()) as { ok?: boolean; token?: string };
           if (res.ok && res.token) setBypassToken(res.token);
         } catch {
           /* nothing happens on a wrong code, by design */

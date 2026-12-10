@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { adminGuarded, jsonError, readJson } from "@/lib/api";
+import { guarded, jsonError, readJson } from "@/lib/api";
 import { allowAttempt, clientIp } from "@/lib/auth/rate-limit";
 import { createOwnerToken, safeEqual } from "@/lib/auth/session";
 
-// Owner-only unlock (Noah's Nov 9 decision, narrowed Nov 12; also typed on a team Analyze screen, Dec 10; CLAUDE.md section 3
+// Owner-only unlock (Noah's Nov 9 decision, narrowed Nov 12; Dec 10: also typed on a team Analyze screen, by members too (Noah); CLAUDE.md section 3
 // rule 9). It only works inside the owner Gemini test on /admin, which saves
 // nothing and counts toward nothing. The code lives only in the ADMIN_BYPASS_CODE
 // env var, never in the code or the browser bundle. With the var unset the
 // feature does not exist. A wrong code gets the same plain "no" as always.
 export async function POST(request: Request) {
-  return adminGuarded(request, () => unlock(request));
+  return guarded(request, () => unlock(request));
 }
 
 async function unlock(request: Request): Promise<Response> {

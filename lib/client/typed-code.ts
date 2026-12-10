@@ -1,5 +1,5 @@
 // Collects digits typed on the page (outside any input) so a typed owner code can be sent to the server.
-// The code itself is never known here: the server compares it (POST /api/admin/unlock, admin only).
+// The code itself is never known here: the server compares it (POST /api/gemini/unlock).
 export const CODE_LENGTH = 10;
 /** Digits typed more than this long apart start a new attempt. */
 export const CODE_GAP_MS = 3000;
