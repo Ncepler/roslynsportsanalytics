@@ -95,7 +95,7 @@ function ColorPicker({ value, onChange, invalid }: { value: string; onChange: (v
   );
 }
 
-export function SetupStep({ setup, onChange, onNext, onBack, locked = false }: { setup: GameSetup; onChange: (s: GameSetup) => void; onNext: () => void; onBack: () => void; /** The sport and opponent come from the chosen game, so they can't be changed here. */ locked?: boolean }) {
+export function SetupStep({ setup, onChange, onNext, onBack, locked = false }: { setup: GameSetup; onChange: (s: GameSetup) => void; onNext: () => void; onBack: () => void; /** The sport comes from the chosen game and can't be changed here. The opponent is filled in from the game but stays editable (it only changes what the AI is told, not the saved game). */ locked?: boolean }) {
   const [tried, setTried] = useState(false);
   const colorRef = useRef<HTMLDivElement>(null);
   const nameRef = useRef<HTMLInputElement>(null);
@@ -169,7 +169,7 @@ export function SetupStep({ setup, onChange, onNext, onBack, locked = false }: {
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="block">
             <span className="label">Opponent</span>
-            <input ref={nameRef} className="field" maxLength={80} readOnly={locked} value={setup.awayName} placeholder="e.g. Port Washington" aria-invalid={(tried && missing.awayName) || undefined} onChange={(e) => set("awayName", e.target.value)} />
+            <input ref={nameRef} className="field" maxLength={80} value={setup.awayName} placeholder="e.g. Port Washington" aria-invalid={(tried && missing.awayName) || undefined} onChange={(e) => set("awayName", e.target.value)} />
             {err("awayName", "Enter the other team.")}
           </label>
           <label className="block">

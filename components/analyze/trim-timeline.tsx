@@ -154,10 +154,26 @@ export function TrimTimeline({
     onChange({ ...value, [handle]: Math.min(hi, Math.max(lo, value[handle] + delta)) });
   }
 
+  /** True while a finger or mouse is scrubbing the bar (press on the bar, then drag to move the playhead). */
+  const scrubbing = useRef(false);
+  const seekTo = (clientX: number) => {
+    const rect = trackRef.current!.getBoundingClientRect();
+    onSeek(Math.min(duration, Math.max(0, toTime(clientX - rect.left))));
+  };
+
   function onTrackPointerDown(e: PointerEvent<HTMLDivElement>) {
     if (e.target !== e.currentTarget) return;
-    const rect = trackRef.current!.getBoundingClientRect();
-    onSeek(Math.min(duration, Math.max(0, toTime(e.clientX - rect.left))));
+    scrubbing.current = true;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    seekTo(e.clientX);
+  }
+
+  function onTrackPointerMove(e: PointerEvent<HTMLDivElement>) {
+    if (scrubbing.current) seekTo(e.clientX);
+  }
+
+  function onTrackPointerUp() {
+    scrubbing.current = false;
   }
 
   const startX = toPx(value.start) + over.start;
@@ -168,6 +184,9 @@ export function TrimTimeline({
       <div
         ref={trackRef}
         onPointerDown={onTrackPointerDown}
+        onPointerMove={onTrackPointerMove}
+        onPointerUp={onTrackPointerUp}
+        onPointerCancel={onTrackPointerUp}
         className="relative h-14 cursor-pointer touch-none rounded-[0.625rem] bg-surface-sunken"
       >
         {/* Cut-off areas */}

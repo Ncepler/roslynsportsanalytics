@@ -6,6 +6,8 @@ import { AppNav } from "@/components/nav/app-nav";
 import { Breadcrumbs } from "@/components/nav/breadcrumbs";
 import { NavTabs } from "@/components/nav-tabs";
 import { getRole } from "@/lib/auth/server";
+import { showTestTeams } from "@/lib/auth/show-test";
+import { TestTeamsReveal } from "@/components/test-teams-reveal";
 import { getCurrentSeasonLabel, listActiveTeams, tryDb } from "@/lib/db/read";
 import { shortSeason } from "@/lib/schedule/dates";
 
@@ -13,7 +15,7 @@ import { shortSeason } from "@/lib/schedule/dates";
 async function Nav() {
   const role = await getRole();
   if (role !== "member" && role !== "admin") return <AppNav teams={[]} drawer={false} />;
-  const [result, season] = await Promise.all([tryDb(listActiveTeams), tryDb(getCurrentSeasonLabel)]);
+  const [result, season] = await Promise.all([tryDb(async () => listActiveTeams(await showTestTeams())), tryDb(getCurrentSeasonLabel)]);
   return <AppNav teams={result.ok ? result.data : []} drawer season={season.ok && season.data ? shortSeason(season.data) : null} />;
 }
 
@@ -32,6 +34,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
   return (
     <SessionsProvider>
+      <TestTeamsReveal />
       <header className="sticky top-0 z-10 border-b border-border bg-[var(--header-bg)] backdrop-blur-[var(--header-blur)] backdrop-saturate-150">
         <div className="mx-auto flex min-h-14 max-w-5xl items-center gap-2 px-2 sm:gap-3 sm:px-6">
           <Suspense fallback={<TitleOnly />}>

@@ -138,6 +138,7 @@ export function AppNav({ teams, drawer, season }: { teams: NavTeam[]; drawer: bo
                       {[
                         { label: "Boys", list: g.boys },
                         { label: "Girls", list: g.girls },
+                        { label: "Test", list: g.test },
                       ].map((col) =>
                         col.list.length === 0 ? null : (
                           <div key={col.label} className="mb-2">
