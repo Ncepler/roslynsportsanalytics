@@ -3,6 +3,7 @@
 import { NO_VIDEO_SECONDS } from "@/lib/demo/constants";
 import { autoSaveScore } from "@/lib/analysis/final-score";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { typeKey, type TypedCode } from "@/lib/client/typed-code";
 import { ApiError, type GeminiFile } from "@/lib/client/api";
 import { saveGameToTeam, type ReopenedGame } from "@/lib/client/save";
 import { deriveStatus, statusText, type SessionStatus } from "@/lib/analysis/status";
@@ -63,6 +64,11 @@ export type FlowReport = { status: SessionStatus; detail: string; saved: boolean
 
 export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initialGame, initialReopen, claimToken, onReport, onClose, onSaved }: { makeBackend?: () => Backend; demo?: boolean; team?: TeamContext; /** The game this analysis is for (chosen on the Analyze tab, already claimed). */ initialGame?: ChosenGame; /** A saved game opened for editing: starts on Review. */ initialReopen?: ReopenedGame; /** The token that holds this game's claim; proves a save comes from whoever is analyzing it. */ claimToken?: string; /** Says what this analysis is doing (the dot on its tile). */ onReport?: (r: FlowReport) => void; /** Closes this analysis (gives the game back). */ onClose?: () => void; /** Called after a game is saved, so the page can refresh the schedule and the "analyzed" checkmarks. */ onSaved?: () => void; /** Owner-only Gemini test (from /admin): no game, skips the Roslyn check, saves nothing, counts toward nothing. */ ownerToken?: string }) {
   const testMode = Boolean(ownerToken);
+  /** Admin typed the owner code on a team's Analyze screen: the Roslyn check is skipped for this run and nothing from it can be saved. */
+  const [bypassToken, setBypassToken] = useState<string | null>(null);
+  const gateToken = ownerToken ?? bypassToken ?? undefined;
+  const noSave = testMode || Boolean(bypassToken);
+  const typed = useRef<TypedCode>({ digits: "", at: 0 });
   const [step, setStep] = useState<StepIndex>(initialReopen ? 4 : 0);
   const [reachable, setReachable] = useState<StepIndex>(initialReopen ? 4 : 0);
   const [file, setFile] = useState<File | null>(null);
@@ -269,6 +275,33 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   }, [backend]);
   useEffect(() => () => void (videoUrl && URL.revokeObjectURL(videoUrl)), [videoUrl]);
 
+  // Typing the owner code (10 digits, outside any box) on a team's Analyze screen skips the Roslyn check for this run.
+  // The server decides: only an admin's sign-in is accepted, and a bypassed run can never be saved (see /api/games/save).
+  const rootRef = useRef<HTMLDivElement>(null);
+  const listening = Boolean(team) && !demo && !ownerToken && !bypassToken;
+  useEffect(() => {
+    if (!listening) return;
+    function onKey(e: KeyboardEvent) {
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (!rootRef.current || rootRef.current.offsetParent === null) return; // another open analysis is the one on screen
+      const r = typeKey(typed.current, e.key, Date.now());
+      typed.current = r.state;
+      if (!r.submit) return;
+      void (async () => {
+        try {
+          const res = (await (await fetch("/api/admin/unlock", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ code: r.submit }) })).json()) as { ok?: boolean; token?: string };
+          if (res.ok && res.token) setBypassToken(res.token);
+        } catch {
+          /* nothing happens on a wrong code, by design */
+        }
+      })();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [listening]);
+
   // Leaving the page (close, reload, another site) loses an unsaved run: ask first, and give the game back if they go.
   const unsaved = (run.phase !== "idle" && run.phase !== "error" && run.phase !== "rejected" && run.phase !== "done") || ((log !== null && !saved && !game?.reopened) || registryLog !== null);
   useEffect(() => {
@@ -375,7 +408,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
       // The Roslyn-game check runs first and gates everything else (owner unlock aside, no bypass).
       setRun({ phase: "gate" });
       const whole = { start: ranges[0].start, end: ranges[ranges.length - 1].end };
-      const gate = await backend.gate(gfile, whole, setup.sportId, ctrl.signal, ownerToken);
+      const gate = await backend.gate(gfile, whole, setup.sportId, ctrl.signal, gateToken);
       if (!gate.pass) {
         await cleanupGemini();
         setRun({ phase: "rejected", reason: gate.reason });
@@ -481,7 +514,12 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
   const showVideo = videoUrl && (step === 1 || step === 4);
 
   return (
-    <div>
+    <div ref={rootRef}>
+      {bypassToken && !testMode && (
+        <p role="status" className="mb-5 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
+          <span aria-hidden="true">✅</span> Owner code accepted. The Roslyn check is skipped for this run, so nothing from it can be saved or counted toward a season.
+        </p>
+      )}
       {testMode && (
         <p role="status" className="mb-5 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
           Owner test. This runs on real Gemini with any video, but nothing is saved and it doesn&apos;t count toward any game or season.
@@ -606,7 +644,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
                 Simulated results. These events were randomly generated from this sport&apos;s stat list to show how review works. Don&apos;t copy them anywhere.
               </p>
             )}
-            {testMode && (
+            {noSave && (
               <p role="status" className="mb-6 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
                 Test results. Nothing here is saved or counted toward any game or season.
               </p>
@@ -626,7 +664,7 @@ export function AnalyzeFlow({ makeBackend, demo = false, ownerToken, team, initi
                 The game didn&apos;t save by itself ({saveFailed}). The results below are still here: press Save game.
               </p>
             )}
-            {testMode && (
+            {noSave && (
               <p role="status" className="mb-6 rounded-[0.75rem] border border-warning-border bg-warning-bg px-4 py-3 text-sm font-medium text-warning-text">
                 Test results. Nothing here is saved or counted toward any game or season.
               </p>

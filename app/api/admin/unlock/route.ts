@@ -3,7 +3,7 @@ import { adminGuarded, jsonError, readJson } from "@/lib/api";
 import { allowAttempt, clientIp } from "@/lib/auth/rate-limit";
 import { createOwnerToken, safeEqual } from "@/lib/auth/session";
 
-// Owner-only unlock (Noah's Nov 9 decision, narrowed Nov 12; CLAUDE.md section 3
+// Owner-only unlock (Noah's Nov 9 decision, narrowed Nov 12; also typed on a team Analyze screen, Dec 10; CLAUDE.md section 3
 // rule 9). It only works inside the owner Gemini test on /admin, which saves
 // nothing and counts toward nothing. The code lives only in the ADMIN_BYPASS_CODE
 // env var, never in the code or the browser bundle. With the var unset the
