@@ -31,6 +31,6 @@ function line(i: number, ctx: number, scale: number): SheetLine {
 const table = (i: number, offset: number): SheetTable => ({ M: line(i + offset, 0, 1.2), Z: line(i + offset, 1, 0.7), F: line(i + offset, 2, 0.4) });
 
 export function demoSheetGames(): SheetGame[] {
-  return Array.from({ length: 12 }, (_, i) => ({ id: `demo-${i}`, label: `Sample opponent ${i + 1}`, position: i, offense: table(i, 0), defense: table(i, 5) }));
+  return Array.from({ length: 12 }, (_, i) => ({ id: `demo-${i}`, label: `Sample opponent ${i + 1}`, position: i, offense: table(i, 0), defense: table(i, 5), source: "sheet" as const, updatedAt: null }));
 }
 

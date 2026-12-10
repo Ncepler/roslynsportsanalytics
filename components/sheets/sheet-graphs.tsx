@@ -68,12 +68,17 @@ function Card({ def, games, side }: { def: ChartDef; games: SheetGame[]; side: S
  * How the club's hand-filled numbers change through the season. Every value is worked out from the stored sheet rows
  * (lib/season-sheets/metrics.ts); a number that wasn't filled in is left off, never drawn as 0.
  */
+/** "Dec 10, 2026", always in New York time so the server and the browser print the same thing. */
+const asOfText = (iso: string) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" });
+
 export function SheetGraphs({ games }: { games: SheetGame[] }) {
+  const latest = games.reduce<string | null>((m, g) => (g.updatedAt && (!m || g.updatedAt > m) ? g.updatedAt : m), null);
   const [side, setSide] = useState<Side>("offense");
   const usable = games.filter((g) => g[side]);
   const gameCount = games.length;
   return (
     <div>
+      {latest && <p className="mb-3 text-sm font-medium tabular-nums">Information as of {asOfText(latest)}</p>}
       <div role="tablist" aria-label="Which sheet" className="inline-flex rounded-[0.75rem] bg-surface-sunken p-1">
         {(["offense", "defense"] as const).map((v) => (
           <button key={v} type="button" role="tab" aria-selected={side === v} onClick={() => setSide(v)} className={`min-h-9 rounded-[0.5rem] px-3 text-sm font-medium ${side === v ? "bg-surface shadow-[0_1px_2px_oklch(0_0_0/0.08)]" : "text-muted"}`}>

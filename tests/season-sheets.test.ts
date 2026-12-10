@@ -83,7 +83,7 @@ describe("reading a picture", () => {
 describe("season numbers", () => {
   const game = (label: string, position: number, m: (number | null)[], poss: number): SheetGame => {
     const t = tablesOnTab({ name: label, data: offenseTab([poss, null, 9], m) })[0].table;
-    return { id: label, label, position, offense: t, defense: null };
+    return { id: label, label, position, offense: t, defense: null, source: "sheet", updatedAt: null };
   };
 
   it("adds up the rows itself and works out efficiency and percentages in code", () => {
@@ -116,5 +116,56 @@ describe("saving", () => {
     expect(sheetSaveBody.safeParse({ team_id: id, games: [{ label: "A", offense: table, defense: null }, { label: "a", offense: table, defense: null }] }).success).toBe(false);
     expect(sheetSaveBody.safeParse({ team_id: id, games: [{ label: "A", offense: null, defense: null }] }).success).toBe(false);
     expect(sheetSaveBody.safeParse({ team_id: id, games: [{ label: "A", offense: { ...table, M: { ...line, points: "5" } }, defense: null }] }).success).toBe(false);
+  });
+});
+
+import { combineSheetGames, mergeForSave, normalizeName } from "@/lib/season-sheets/merge";
+import { sheetTablesFromLog } from "@/lib/season-sheets/from-log";
+import { poss, shot } from "./helpers";
+
+describe("uploading the same workbook again and again", () => {
+  const t = (n: number) => tablesOnTab({ name: "G", data: offenseTab([n, null, 9], M) })[0].table;
+  const def = tablesOnTab({ name: "G", data: offenseTab([30, 20, 5], M) })[0].table;
+
+  it("a repeat of an unchanged game is 'same', a new name is 'new', a changed number is 'changed'", () => {
+    expect(mergeForSave(undefined, { offense: t(52), defense: null }).status).toBe("new");
+    expect(mergeForSave({ offense: t(52), defense: null }, { offense: t(52), defense: null }).status).toBe("same");
+    expect(mergeForSave({ offense: t(52), defense: null }, { offense: t(53), defense: null }).status).toBe("changed");
+  });
+
+  it("an Offense-only upload keeps the Defense table that was saved before", () => {
+    const m = mergeForSave({ offense: t(52), defense: def }, { offense: t(60), defense: null });
+    expect(m.status).toBe("changed");
+    expect(m.defense).toBe(def);
+    expect(mergeForSave({ offense: t(52), defense: def }, { offense: null, defense: def }).status).toBe("same");
+  });
+
+  it("matches names ignoring capitals and spacing", () => {
+    expect(normalizeName("Port  Washington 1")).toBe(normalizeName("port washington 1"));
+  });
+});
+
+describe("games the AI filled in", () => {
+  it("become the same Offense / Defense tables, blank when a stat wasn't tracked", () => {
+    const log = { possessions: [poss("roslyn", 0, 10, [shot("roslyn", 5, 3, true)], { context: "M" }), poss("opponent", 20, 30, [shot("opponent", 25, 2, true)], { context: "Z" })], scoreboard: [], warnings: [] };
+    const { offense, defense } = sheetTablesFromLog(log, ["shots"]);
+    expect(offense.M.possessions).toBe(1);
+    expect(offense.M.fg3m).toBe(1);
+    expect(offense.M.points).toBe(3);
+    expect(offense.M.ast).toBeNull(); // assists not tracked: blank, never 0
+    expect(defense.Z.fg2m).toBe(1);
+  });
+
+  it("an analyzed game is hidden when an uploaded sheet already has that opponent, and listed otherwise", () => {
+    const base = { offense: null, defense: null, updatedAt: null };
+    const up = [{ id: "u1", label: "Port Washington 1", position: 0, source: "sheet" as const, ...base }];
+    const ai = [
+      { id: "a1", label: "Port Washington 2026-12-01", opponent: "Port Washington", position: 0, source: "ai" as const, ...base },
+      { id: "a2", label: "Hicksville 2026-12-05", opponent: "Hicksville", position: 1, source: "ai" as const, ...base },
+    ];
+    const { games, hidden } = combineSheetGames(up, ai);
+    expect(hidden).toBe(1);
+    expect(games.map((g) => g.id)).toEqual(["u1", "a2"]);
+    expect(games[1].position).toBeGreaterThan(games[0].position);
   });
 });

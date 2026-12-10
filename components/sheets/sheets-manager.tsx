@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
+import { mergeForSave, normalizeName } from "@/lib/season-sheets/merge";
 import { checkTable } from "@/lib/season-sheets/parse-xlsx";
 import type { SheetGame } from "@/lib/season-sheets/metrics";
 import { CONTEXTS, KIND_LABEL, LINE_KEYS, type SheetGameDraft, type SheetKind, type SheetLine, type SheetTable } from "@/lib/season-sheets/types";
@@ -84,7 +85,7 @@ function TableEditor({ kind, table, onChange }: { kind: SheetKind; table: SheetT
 }
 
 /** Upload the club's Offense / Defense sheets (the downloaded Excel file, or pictures), check what was read, save, and see the season graphs. */
-export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: string; games: SheetGame[]; showGraphs?: boolean }) {
+export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }: { teamId: string; games: SheetGame[]; /** Analyzed games left out of the graphs because an uploaded sheet already covers that opponent. */ hiddenAi?: number; /** Uploading saves to the current season only, so it is off while an older season is shown. */ canUpload?: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
   const [reading, setReading] = useState(false);
@@ -92,11 +93,14 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
   const [notes, setNotes] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [done, setDone] = useState<string | null>(null);
+  const uploaded = games.filter((g) => g.source === "sheet");
 
   async function read(files: FileList | null) {
     if (!files || files.length === 0) return;
     setError(null);
     setNotes([]);
+    setDone(null);
     const list = [...files];
     if (list.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) return setError("Those files are too big together. Use files under 3 MB in total, or upload them one at a time.");
     if (list.length > 4) return setError("Upload up to 4 files at a time.");
@@ -118,6 +122,10 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
     }
   }
 
+  const saved = new Map(uploaded.map((g) => [normalizeName(g.label), g]));
+  const statusOf = (d: SheetGameDraft) => mergeForSave(saved.get(normalizeName(d.label)), d).status;
+  const toSave = (drafts ?? []).filter((d) => d.label.trim() !== "" && statusOf(d) !== "same");
+
   const labels = (drafts ?? []).map((d) => d.label.trim().toLowerCase());
   const problems = !drafts ? [] : drafts.flatMap((d, i) => [...(d.label.trim() === "" ? ["Every game needs a name."] : []), ...(labels.indexOf(d.label.trim().toLowerCase()) !== i ? ["Two games have the same name."] : [])]);
 
@@ -126,7 +134,8 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
     setSaving(true);
     setError(null);
     try {
-      await api("/api/season-sheets/save", { method: "POST", body: { team_id: teamId, games: drafts.map((d) => ({ label: d.label.trim(), offense: d.offense, defense: d.defense })) } });
+      const r = await api<{ added: number; updated: number; unchanged: number }>("/api/season-sheets/save", { method: "POST", body: { team_id: teamId, games: toSave.map((d) => ({ label: d.label.trim(), offense: d.offense, defense: d.defense })) } });
+      setDone(`Saved: ${r.added} added, ${r.updated} updated${r.unchanged ? `, ${r.unchanged} already up to date` : ""}.`);
       setDrafts(null);
       setNotes([]);
       router.refresh();
@@ -149,31 +158,36 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
 
   return (
     <div className="space-y-8">
-      <section>
-        <h2 className="text-xl font-semibold tracking-[-0.01em]">Add your game sheets</h2>
-        <p className="mt-1 text-sm text-muted">
-          In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can also upload a picture or PDF of a tab, and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
-        </p>
-        <div className="mt-3 flex flex-wrap items-center gap-3">
-          <input ref={input} id="sheet-files" type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => void read(e.target.files)} />
-          <label htmlFor="sheet-files" className={`btn btn-primary cursor-pointer ${reading ? "pointer-events-none opacity-60" : ""}`}>
-            {reading ? "Reading…" : "Upload the sheet (Excel, picture or PDF)"}
-          </label>
-        </div>
-        {error && <p role="alert" className="mt-3 text-sm text-warning-text">{error}</p>}
-        {notes.map((n) => (
-          <p key={n} role="status" className="mt-3 text-sm text-muted">{n}</p>
-        ))}
-      </section>
+      {canUpload && (
+        <section>
+          <h3 className="text-lg font-semibold tracking-[-0.01em]">Add or update your game sheets</h3>
+          <p className="mt-1 text-sm text-muted">
+            In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can upload the whole sheet again any time: new games are added, changed games are updated, and games that haven&apos;t changed are left alone. You can also upload a picture or PDF of a tab, and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
+          </p>
+          <div className="mt-3 flex flex-wrap items-center gap-3">
+            <input ref={input} id="sheet-files" type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => void read(e.target.files)} />
+            <label htmlFor="sheet-files" className={`btn btn-primary cursor-pointer ${reading ? "pointer-events-none opacity-60" : ""}`}>
+              {reading ? "Reading…" : "Upload the sheet (Excel, picture or PDF)"}
+            </label>
+          </div>
+          {error && <p role="alert" className="mt-3 text-sm text-warning-text">{error}</p>}
+          {done && <p role="status" className="mt-3 text-sm font-medium">{done}</p>}
+          {notes.map((n) => (
+            <p key={n} role="status" className="mt-3 text-sm text-muted">{n}</p>
+          ))}
+        </section>
+      )}
 
       {drafts && (
         <section aria-label="Check the numbers" className="space-y-6">
-          <h2 className="text-xl font-semibold tracking-[-0.01em]">Check the numbers</h2>
+          <h3 className="text-lg font-semibold tracking-[-0.01em]">Check the numbers</h3>
           <p className="text-sm text-muted">Fix anything that was read wrong. A blank box means blank or unreadable, not zero. Team totals are added up for you.</p>
           {drafts.length === 0 && <p className="text-sm text-muted">No game was found in what you uploaded.</p>}
+          {drafts.length > 0 && toSave.length === 0 && drafts.every((d) => d.label.trim() !== "") && <p role="status" className="text-sm font-medium">Everything in this file is already saved. Nothing has changed.</p>}
           {drafts.map((d, i) => {
             const update = (patch: Partial<SheetGameDraft>) => setDrafts(drafts.map((x, j) => (j === i ? { ...x, ...patch } : x)));
             const flags = [...d.flags, ...(d.offense ? checkTable(d.offense, "Offense", d.label || "This game") : []), ...(d.defense ? checkTable(d.defense, "Defense", d.label || "This game") : [])];
+            const status = d.label.trim() === "" ? null : statusOf(d);
             return (
               <div key={i} className="space-y-3 rounded-[1rem] border border-border bg-surface p-4">
                 <div className="flex flex-wrap items-end justify-between gap-3">
@@ -181,9 +195,16 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
                     Game name
                     <input className="mt-1 block w-64 max-w-full rounded-[0.5rem] border border-border bg-surface px-2.5 py-2" maxLength={80} value={d.label} placeholder="e.g. Port Washington 1" onChange={(e) => update({ label: e.target.value })} />
                   </label>
-                  <button type="button" className="btn btn-ghost min-h-10 text-sm" onClick={() => setDrafts(drafts.filter((_, j) => j !== i))}>
-                    Leave this game out
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {status && (
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-medium ${status === "same" ? "border-border-strong text-muted" : "border-accent text-accent"}`}>
+                        {status === "new" ? "New game" : status === "changed" ? "Updates a saved game" : "No change"}
+                      </span>
+                    )}
+                    <button type="button" className="btn btn-ghost min-h-10 text-sm" onClick={() => setDrafts(drafts.filter((_, j) => j !== i))}>
+                      Leave this game out
+                    </button>
+                  </div>
                 </div>
                 {flags.length > 0 && (
                   <ul role="status" className="space-y-1 rounded-[0.5rem] border border-warning-border bg-warning-bg px-3 py-2 text-sm text-warning-text">
@@ -199,11 +220,13 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
           })}
           {problems.length > 0 && <p role="alert" className="text-sm text-warning-text">{[...new Set(problems)].join(" ")}</p>}
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="btn btn-primary" disabled={saving || drafts.length === 0 || problems.length > 0} onClick={() => void save()}>
-              {saving ? "Saving…" : `Save ${drafts.length} ${drafts.length === 1 ? "game" : "games"}`}
-            </button>
+            {toSave.length > 0 && (
+              <button type="button" className="btn btn-primary" disabled={saving || problems.length > 0} onClick={() => void save()}>
+                {saving ? "Saving…" : `Save ${toSave.length} ${toSave.length === 1 ? "game" : "games"}`}
+              </button>
+            )}
             <button type="button" className="btn btn-ghost" onClick={() => setDrafts(null)}>
-              Cancel
+              {toSave.length > 0 ? "Cancel" : "Done"}
             </button>
           </div>
         </section>
@@ -211,31 +234,27 @@ export function SheetsManager({ teamId, games, showGraphs = true }: { teamId: st
 
       {games.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold tracking-[-0.01em]">Saved sheets <span className="text-base font-medium text-muted tabular-nums">({games.length})</span></h2>
+          <h3 className="text-lg font-semibold tracking-[-0.01em]">Games in this section <span className="text-base font-medium text-muted tabular-nums">({games.length})</span></h3>
           <ul className="mt-3 divide-y divide-border rounded-[0.75rem] border border-border">
             {[...games].sort((a, b) => a.position - b.position).map((g) => (
               <li key={g.id} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 text-sm">
                 <span className="font-medium">{g.label}</span>
                 <span className="flex items-center gap-3 text-muted">
-                  {g.offense ? "Offense" : null}
-                  {g.offense && g.defense ? " + " : null}
-                  {g.defense ? "Defense" : null}
-                  <button type="button" className="min-h-9 text-sm text-warning-text underline" onClick={() => void remove(g)}>
-                    Remove
-                  </button>
+                  {g.source === "ai" ? "Filled in from the analyzed game" : `${g.offense ? "Offense" : ""}${g.offense && g.defense ? " + " : ""}${g.defense ? "Defense" : ""}`}
+                  {g.source === "sheet" && canUpload && (
+                    <button type="button" className="min-h-9 text-sm text-warning-text underline" onClick={() => void remove(g)}>
+                      Remove
+                    </button>
+                  )}
                 </span>
               </li>
             ))}
           </ul>
+          {hiddenAi > 0 && <p className="mt-2 text-xs text-muted">{hiddenAi} analyzed {hiddenAi === 1 ? "game isn't" : "games aren't"} listed because an uploaded sheet with the same opponent name already covers {hiddenAi === 1 ? "it" : "them"}.</p>}
         </section>
       )}
 
-      {showGraphs && (
-        <section>
-          <h2 className="mb-3 text-xl font-semibold tracking-[-0.01em]">How the numbers change through the season</h2>
-          {games.length === 0 ? <p className="text-sm text-muted">No sheets have been added yet.</p> : <SheetGraphs games={games} />}
-        </section>
-      )}
+      {games.length === 0 ? <p className="text-sm text-muted">No game sheets yet.</p> : <SheetGraphs games={games} />}
     </div>
   );
 }

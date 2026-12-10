@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     if (team.sport !== "basketball") return jsonError(400, "These sheets are for basketball teams.");
     const seasonId = await getCurrentSeasonId();
     if (!seasonId) return jsonError(409, "No season is set up yet.");
-    const saved = await saveSheetGames(team.id, seasonId, body.games);
-    return NextResponse.json({ ok: true, saved });
+    const result = await saveSheetGames(team.id, seasonId, body.games);
+    return NextResponse.json({ ok: true, ...result });
   });
 }
