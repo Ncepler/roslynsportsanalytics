@@ -67,6 +67,12 @@ export function claimAction(status: SessionStatus, saved: boolean): "release" | 
   return status === "failed" ? "release" : "refresh";
 }
 
+/** Did a claim request fail because someone else now holds the game (they took it over, or it was claimed after ours expired)? */
+export function isLostClaim(err: unknown): boolean {
+  const e = err as { status?: unknown; code?: unknown } | null;
+  return e?.status === 409 && e?.code === "game_busy";
+}
+
 /** What the server remembers (for everyone else's schedule view). Saved or finished analyses clear it. */
 export function serverState(status: SessionStatus): AnalysisState | null {
   if (status === "working") return "working";
