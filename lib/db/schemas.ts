@@ -87,7 +87,8 @@ export const analysisStates = ["working", "needs_input", "failed"] as const;
 export type AnalysisState = (typeof analysisStates)[number];
 
 /** Body of the claim route (also the heartbeat): a random per-tab token (a UUID), the member's name, and the state. */
-export const claimBody = z.object({ token: z.string().uuid("Invalid token."), name: memberName, state: z.enum(analysisStates).optional() }).strict();
+/** `takeover` is sent once, by someone who chose "Take over" on a game another tab is holding (see claimGame). */
+export const claimBody = z.object({ token: z.string().uuid("Invalid token."), name: memberName, state: z.enum(analysisStates).optional(), takeover: z.boolean().optional() }).strict();
 
 /** Body of the release route: only the token. */
 export const releaseBody = z.object({ token: z.string().uuid("Invalid token.") }).strict();

@@ -30,7 +30,18 @@ const lockColumnsMissing = (code?: string) => code === "42703" || code === "PGRS
  * Marks a scheduled game as being analyzed by this browser tab, and puts the member in charge of it.
  * False when someone else holds a fresh claim. Also the heartbeat: each call refreshes the claim and the state.
  */
-export async function claimGame(gameId: string, token: string, name: string, state?: AnalysisState): Promise<boolean> {
+export async function claimGame(gameId: string, token: string, name: string, state?: AnalysisState, takeover = false): Promise<boolean> {
+  // "Take over" (a member chose it, after a confirm): the game is taken whatever is holding it, and the new member
+  // becomes the person in charge. The old holder's next heartbeat is refused and its save is refused (game_busy), so
+  // two analyses can still never save over each other. This is the way out of a claim left behind by a closed or
+  // crashed tab, which otherwise stays for up to 30 minutes.
+  if (takeover) {
+    const since = new Date().toISOString();
+    let res = await db().from("games").update({ analyzing_token: token, analyzing_since: since, assigned_to: name, ...(state ? { analysis_state: state } : {}) }).eq("id", gameId).eq("status", "scheduled").select("id");
+    if (res.error && lockColumnsMissing(res.error.code)) res = await db().from("games").update({ analyzing_token: token, analyzing_since: since }).eq("id", gameId).eq("status", "scheduled").select("id");
+    if (res.error) dbFail(res.error);
+    return (res.data ?? []).length > 0;
+  }
   // "Free, or already mine, or stale" is three separate atomic updates tried in that order, not one update with an
   // `.or()` filter: older PostgREST versions (12.2.x) re-apply an `.or()` filter to the returned rows and fail with
   // "column does not exist". Each update is still one atomic statement, so two tabs racing for a free game still

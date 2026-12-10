@@ -44,7 +44,7 @@ type Ctx = {
   activeKey: string | null;
   setActiveKey: (key: string | null) => void;
   /** Starts (and claims) an analysis. Returns an error message if it can't start. */
-  start: (input: { team: SessionTeam; game: SessionGame; reopen?: ReopenedGame }) => Promise<string | null>;
+  start: (input: { team: SessionTeam; game: SessionGame; reopen?: ReopenedGame; /** Take the game even though another tab holds it (the member confirmed). */ takeover?: boolean }) => Promise<string | null>;
   close: (key: string) => void;
   /** Used by a running flow to say what it is doing. */
   report: (key: string, r: SessionReport) => void;
@@ -76,7 +76,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     sessionsRef.current = sessions;
   }, [sessions]);
 
-  const start: Ctx["start"] = useCallback(async ({ team, game, reopen }) => {
+  const start: Ctx["start"] = useCallback(async ({ team, game, reopen, takeover }) => {
     const live = sessionsRef.current;
     if (live.length >= MAX_SESSIONS) return `You already have ${MAX_SESSIONS} analyses open. Finish or close one first.`;
     if (game.id && live.some((s) => s.game.id === game.id)) return "That game is already open in one of your analyses.";
@@ -87,7 +87,7 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     if (game.id && !game.reopened) {
       claimToken = crypto.randomUUID();
       try {
-        await api(`/api/games/${game.id}/claim`, { body: { token: claimToken, name, state: "needs_input" } });
+        await api(`/api/games/${game.id}/claim`, { body: { token: claimToken, name, state: "needs_input", ...(takeover ? { takeover: true } : {}) } });
       } catch (err) {
         return err instanceof ApiError ? err.message : "Couldn't start this game. Try again.";
       }
