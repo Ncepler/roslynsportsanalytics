@@ -197,3 +197,49 @@ export const creditBody = z
     note: z.string().trim().max(120, "Use 120 characters or fewer.").optional(),
   })
   .strict();
+
+// ---------- the club's hand-filled Offense / Defense sheets (CLAUDE.md section 23) ----------
+
+const sheetCell = z.number().min(0).max(2000).nullable();
+const sheetLineSchema = z
+  .object({ possessions: sheetCell, fg2a: sheetCell, fg2m: sheetCell, fg3a: sheetCell, fg3m: sheetCell, fta: sheetCell, ftm: sheetCell, oreb: sheetCell, dreb: sheetCell, ast: sheetCell, stl: sheetCell, blk: sheetCell, tov: sheetCell, fouls: sheetCell, points: sheetCell })
+  .strict();
+const sheetTableSchema = z.object({ M: sheetLineSchema, Z: sheetLineSchema, F: sheetLineSchema }).strict();
+
+export const SHEET_FILE_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+
+export const sheetReadBody = z
+  .object({
+    team_id: uuid,
+    files: z
+      .array(z.object({ mediaType: z.enum(SHEET_FILE_TYPES, { message: "Use an Excel (.xlsx) file, a PDF or a picture." }), data: z.string().min(20).max(4_000_000) }).strict())
+      .min(1)
+      .max(4),
+  })
+  .strict();
+
+export const sheetSaveBody = z
+  .object({
+    team_id: uuid,
+    games: z
+      .array(
+        z
+          .object({
+            label: z.string().trim().min(1, "Every game needs a name.").max(80),
+            offense: sheetTableSchema.nullable(),
+            defense: sheetTableSchema.nullable(),
+          })
+          .strict()
+          .refine((g) => g.offense !== null || g.defense !== null, { message: "A game needs an offense or a defense table." }),
+      )
+      .min(1)
+      .max(80),
+  })
+  .strict()
+  .refine((b) => new Set(b.games.map((g) => g.label.toLowerCase())).size === b.games.length, { message: "Two games have the same name." });
