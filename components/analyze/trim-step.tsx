@@ -14,13 +14,14 @@ function TimeField({ label, value, onCommit, max }: { label: string; value: numb
   const commit = () => {
     if (text === null) return;
     const t = parseTime(text);
-    if (t === null || (max !== undefined && t > max)) {
+    // A video of 9:59.6 shows as 10:00 under the timeline, so typing that is fine: it is clamped to the real end.
+    if (t === null || (max !== undefined && t > Math.ceil(max))) {
       setBad(true);
       return;
     }
     setBad(false);
     setText(null);
-    onCommit(t);
+    onCommit(max !== undefined ? Math.min(t, max) : t);
   };
   return (
     <label className="block">
@@ -94,8 +95,8 @@ export function TrimStep({
       </p>
 
       <div className="mt-5 grid grid-cols-2 gap-3 sm:max-w-sm">
-        <TimeField label="Game starts at" value={trim.range.start} onCommit={(t) => setRange({ ...trim.range, start: Math.min(t, trim.range.end - 5) })} />
-        <TimeField label="Game ends at" value={trim.range.end} max={duration ?? undefined} onCommit={(t) => setRange({ ...trim.range, end: Math.max(t, trim.range.start + 5) })} />
+        <TimeField key={`s${Math.round(trim.range.start)}`} label="Game starts at" value={trim.range.start} onCommit={(t) => setRange({ ...trim.range, start: Math.min(t, trim.range.end - 5) })} />
+        <TimeField key={`e${Math.round(trim.range.end)}`} label="Game ends at" value={trim.range.end} max={duration ?? undefined} onCommit={(t) => setRange({ ...trim.range, end: Math.max(t, trim.range.start + 5) })} />
       </div>
 
       <Breaks trim={trim} onTrim={onTrim} currentTime={currentTime} canPreview={hasPlayhead} pendingStart={pendingStart} setPendingStart={setPendingStart} />
