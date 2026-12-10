@@ -11,6 +11,7 @@ import { getRegistrySport } from "@/lib/sports/registry";
 import { sanitizeRegistryEvents, type RegistryLog } from "@/lib/sports/registry-log";
 import { normalizeEvents, type Chunk } from "@/lib/sports/request-builder";
 import { api, ApiError, sleep, type GeminiFile } from "./api";
+import { auditScores } from "@/lib/derive/score-audit";
 import { mergeLogs, MAX_PARALLEL, type Range, type Segment } from "./segments";
 
 export type Resolution = "low" | "high";
@@ -188,7 +189,7 @@ export async function runPossessionLog(
   await Promise.all(Array.from({ length: Math.min(MAX_PARALLEL, segments.length) }, worker));
   // Segments run in parallel, so each reports what changed in its stretch; keep them in game order.
   const noteUpdates = [...new Set(results.flatMap((r) => r.noteUpdates))];
-  return { log: mergeLogs(results), usage, raw: results.map((r) => r.text), noteUpdates };
+  return { log: auditScores(mergeLogs(results)), usage, raw: results.map((r) => r.text), noteUpdates };
 }
 
 /**
