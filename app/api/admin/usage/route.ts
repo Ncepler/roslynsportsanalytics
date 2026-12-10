@@ -4,7 +4,9 @@ import { blobMode } from "@/lib/blob-config";
 import { DbError } from "@/lib/db/errors";
 import { loadClubCounts, loadUsageSummary } from "@/lib/db/usage";
 import { geminiModel } from "@/lib/gemini/client";
+import { passesNeeded } from "@/lib/gemini/prompt";
 import { estimate } from "@/lib/sports/estimate";
+import { defaultStatIds, getSport } from "@/lib/sports";
 import { MODELS, rates } from "@/lib/sports/models";
 import { getRegistrySport } from "@/lib/sports/registry";
 
@@ -28,6 +30,9 @@ export async function GET(request: Request) {
     const basketball = getRegistrySport("basketball");
     const price = model ? rates(model, today) : null;
     const game = model && basketball ? estimate(basketball, model, basketball.analysis.fps, basketball.analysis.footageMinutes, today) : null;
+    // Each pass re-watches the whole video and costs the same, so a basketball game with every stat on costs the single-pass figure times the passes.
+    const bbConfig = getSport("basketball");
+    const passes = bbConfig ? passesNeeded(bbConfig, defaultStatIds(bbConfig)).length : 1;
 
     return NextResponse.json({
       summary,
@@ -42,8 +47,8 @@ export async function GET(request: Request) {
         modelFromEnv: Boolean(process.env.GEMINI_MODEL),
         inputPerMillion: price?.inputPerMillion ?? null,
         outputPerMillion: price?.outputPerMillion ?? null,
-        gameEstimateUsd: game ? Math.round(game.costUsd * 100) / 100 : null,
-        gameEstimateNote: basketball ? `${basketball.analysis.footageMinutes}-minute basketball game at ${basketball.analysis.fps} frames per second` : null,
+        gameEstimateUsd: game ? Math.round(game.costUsd * passes * 100) / 100 : null,
+        gameEstimateNote: basketball ? `${basketball.analysis.footageMinutes}-minute basketball game at ${basketball.analysis.fps} frames per second, all ${passes} passes` : null,
         clubPassword: Boolean(process.env.CLUB_PASSWORD),
         adminPassword: Boolean(process.env.ADMIN_PASSWORD),
         ownerCode: Boolean(process.env.ADMIN_BYPASS_CODE),

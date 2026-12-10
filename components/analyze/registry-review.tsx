@@ -5,6 +5,7 @@ import type { GameSetup } from "@/lib/gemini/prompt";
 import { getRegistrySport, isStatSelectable } from "@/lib/sports/registry";
 import { eventsToTsv, formatClock, tallyByStat, type RegistryLog } from "@/lib/sports/registry-log";
 import { AccuracyNote } from "@/components/accuracy-note";
+import { clipName } from "@/lib/client/clip-name";
 import { CopyButton } from "./copy-button";
 
 const th = "px-3 py-2 text-left text-xs font-semibold uppercase tracking-[0.04em] text-muted";
@@ -17,7 +18,7 @@ const FIRST_ROWS = 15;
  */
 export function RegistryReview({ log, onLog, setup, onSeek, demo }: { log: RegistryLog; onLog: (l: RegistryLog) => void; setup: GameSetup; onSeek: (t: number) => void; demo: boolean }) {
   const sport = getRegistrySport(setup.sportId)!;
-  const away = setup.awayName || "Opponent";
+  const away = clipName(setup.awayName || "Opponent");
   const [showAll, setShowAll] = useState(false);
   const wanted = useMemo(() => new Set(setup.registryStatIds ?? sport.stats.map((s) => s.id)), [setup.registryStatIds, sport]);
   const stats = useMemo(() => sport.stats.filter((s) => wanted.has(s.id) && isStatSelectable(sport, s)), [sport, wanted]);
