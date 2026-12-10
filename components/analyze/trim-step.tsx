@@ -203,7 +203,7 @@ function Breaks({
       {canPreview && (
         <p className="hint mt-2">
           {pendingStart === null
-            ? "Play or drag the video to where the break starts, then press the button."
+            ? "Play the video, or press and drag across the bar above, to where the break starts, then press the button."
             : "The orange line on the slider marks where the break starts. Now play or drag the video to where the game starts again."}
         </p>
       )}

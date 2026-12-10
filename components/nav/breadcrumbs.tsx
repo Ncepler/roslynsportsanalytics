@@ -2,14 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { GENDERS, LEVELS, SPORTS, teamName } from "@/lib/teams/options";
+import { GENDERS, LEVELS, SPORTS, TEST_GENDER, teamName } from "@/lib/teams/options";
 
 type Crumb = { label: string; href?: string };
 
 /** "boys-varsity-basketball" -> "Boys Varsity Basketball", read from the same options the rest of the site uses. */
 function nameFromSlug(slug: string): string {
   const m = /^([a-z]+)-([a-z0-9]+)-(.+)$/.exec(slug);
-  if (m && GENDERS.some((g) => g.value === m[1]) && LEVELS.some((l) => l.value === m[2]) && SPORTS.some((s) => s.value === m[3])) {
+  if (m && (GENDERS.some((g) => g.value === m[1]) || m[1] === TEST_GENDER) && (LEVELS.some((l) => l.value === m[2]) || m[2] === TEST_GENDER) && SPORTS.some((s) => s.value === m[3])) {
     return teamName({ gender: m[1], level: m[2], sport: m[3] });
   }
   return slug;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { requireMember } from "@/lib/auth/server";
+import { showTestTeams } from "@/lib/auth/show-test";
 import { getCurrentSeasonLabel, listActiveTeams, tryDb } from "@/lib/db/read";
 import { shortSeason } from "@/lib/schedule/dates";
 import { SPORTS, splitByGender, teamName } from "@/lib/teams/options";
@@ -27,7 +28,7 @@ export const metadata: Metadata = { title: "Teams · Roslyn Film Analyzer" };
 // Home: pick a team.
 async function Teams() {
   await requireMember();
-  const [result, seasonResult] = await Promise.all([tryDb(listActiveTeams), tryDb(getCurrentSeasonLabel)]);
+  const [result, seasonResult] = await Promise.all([tryDb(async () => listActiveTeams(await showTestTeams())), tryDb(getCurrentSeasonLabel)]);
   const season = seasonResult.ok && seasonResult.data ? shortSeason(seasonResult.data) : null;
   if (!result.ok) {
     return (
@@ -60,6 +61,12 @@ async function Teams() {
               <div>
                 <h3 className="mb-2 text-xs font-medium text-muted">Girls</h3>
                 <TeamLinks teams={g.girls} season={season} />
+              </div>
+            )}
+            {g.test.length > 0 && (
+              <div>
+                <h3 className="mb-2 text-xs font-medium text-muted">Test</h3>
+                <TeamLinks teams={g.test} season={season} />
               </div>
             )}
           </div>

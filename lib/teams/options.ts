@@ -58,10 +58,14 @@ export const hasStats = (sport: string): boolean => (SPORTS_WITH_STATS as readon
 
 const labelOf = (list: readonly { value: string; label: string }[], v: string) => list.find((o) => o.value === v)?.label ?? v;
 
+/** Hidden test teams (migration 0009) carry this gender; they show only after the owner code is typed. */
+export const TEST_GENDER = "test";
+
 export type TeamKey = { gender: string; level: string; sport: string };
 
 /** "Boys Varsity Basketball". Always built from the options, never typed. */
 export function teamName(t: TeamKey): string {
+  if (t.gender === TEST_GENDER) return `Test ${labelOf(SPORTS, t.sport)}`;
   return `${labelOf(GENDERS, t.gender)} ${labelOf(LEVELS, t.level)} ${labelOf(SPORTS, t.sport)}`;
 }
 
@@ -71,12 +75,13 @@ export function levelRank(level: string): number {
   return i === -1 ? LEVELS.length : i;
 }
 
-/** One sport's teams as a Girls column and a Boys column, each best team first. */
-export function splitByGender<T extends TeamKey>(teams: T[]): { girls: T[]; boys: T[] } {
+/** One sport's teams as a Girls column and a Boys column (plus the hidden Test teams), each best team first. */
+export function splitByGender<T extends TeamKey>(teams: T[]): { girls: T[]; boys: T[]; test: T[] } {
   const byLevel = (a: T, b: T) => levelRank(a.level) - levelRank(b.level);
   return {
     girls: teams.filter((t) => t.gender === "girls").sort(byLevel),
     boys: teams.filter((t) => t.gender === "boys").sort(byLevel),
+    test: teams.filter((t) => t.gender === TEST_GENDER),
   };
 }
 

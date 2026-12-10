@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { guarded, jsonError, readJson } from "@/lib/api";
 import { allowAttempt, clientIp } from "@/lib/auth/rate-limit";
+import { SHOW_TEST_COOKIE } from "@/lib/auth/show-test";
 import { createOwnerToken, safeEqual } from "@/lib/auth/session";
 
 // Owner-only unlock (Noah's Nov 9 decision, narrowed Nov 12; Dec 10: also typed on a team Analyze screen, by members too (Noah); CLAUDE.md section 3
@@ -18,5 +19,8 @@ async function unlock(request: Request): Promise<Response> {
   const body = await readJson<{ code?: unknown }>(request);
   const code = typeof body?.code === "string" ? body.code : "";
   if (!expected || !code || !(await safeEqual(code, expected))) return NextResponse.json({ ok: false });
-  return NextResponse.json({ ok: true, token: await createOwnerToken() });
+  const res = NextResponse.json({ ok: true, token: await createOwnerToken() });
+  // Also reveals the hidden test teams in the lists, until the browser is closed.
+  res.cookies.set(SHOW_TEST_COOKIE, "1", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/" });
+  return res;
 }

@@ -4,8 +4,11 @@ import type { TeamRow } from "./admin";
 
 // Read-only queries for pages that members can see (admin write operations live in admin.ts).
 
-export async function listActiveTeams(): Promise<TeamRow[]> {
-  const { data, error } = await db().from("teams").select("*").eq("archived", false).order("sport").order("gender").order("level");
+/** Hidden test teams (gender "test") are left out unless `includeTest` is set (the owner code was typed). */
+export async function listActiveTeams(includeTest = false): Promise<TeamRow[]> {
+  let q = db().from("teams").select("*").eq("archived", false);
+  if (!includeTest) q = q.neq("gender", "test");
+  const { data, error } = await q.order("sport").order("gender").order("level");
   if (error) dbFail(error);
   return data as TeamRow[];
 }
