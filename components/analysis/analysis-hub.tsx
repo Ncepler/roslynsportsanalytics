@@ -41,11 +41,11 @@ export function AnalysisHub({ team, scheduled, analyzed, opponents }: { team: Se
     setChangingName(false);
   }
 
-  async function begin(id: string, g: PickableGame) {
+  async function begin(id: string, g: PickableGame, takeover = false) {
     setError(null);
     if (g.assignedTo && g.assignedTo !== name && !g.busy && !window.confirm(`${g.assignedTo} is in charge of this game. Take it over?`)) return;
     setBusyId(id);
-    const problem = await start({ team, game: { id: g.id, opponent: g.opponent, date: g.date, homeAway: g.home_away, reopened: false, scores: { roslyn: null, opponent: null } } });
+    const problem = await start({ team, game: { id: g.id, opponent: g.opponent, date: g.date, homeAway: g.home_away, reopened: false, scores: { roslyn: null, opponent: null } }, takeover });
     setBusyId(null);
     if (problem) {
       setError(problem);
@@ -181,7 +181,21 @@ export function AnalysisHub({ team, scheduled, analyzed, opponents }: { team: Se
                     Open your analysis
                   </button>
                 ) : g.busy ? (
-                  <span className="text-sm text-muted">Being analyzed by {g.assignedTo ?? "someone"}</span>
+                  <span className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm text-muted">{theirs ? "Being analyzed by you, in another tab or an earlier visit" : `Being analyzed by ${g.assignedTo ?? "someone"}`}</span>
+                    <button
+                      type="button"
+                      className="btn btn-ghost min-h-9 px-3 text-sm"
+                      disabled={busyId === g.id || sessions.length >= MAX_SESSIONS}
+                      onClick={() => {
+                        const who = theirs ? "an earlier tab of yours" : (g.assignedTo ?? "someone");
+                        if (!window.confirm(`${who} may still have this game open. Taking over stops their analysis here and puts you in charge. Take over?`)) return;
+                        void begin(g.id, g, true);
+                      }}
+                    >
+                      {busyId === g.id ? "Taking over…" : "Take over"}
+                    </button>
+                  </span>
                 ) : (
                   <span className="flex flex-wrap items-center gap-2">
                     {(!g.assignedTo || theirs) && (
