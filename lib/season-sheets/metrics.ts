@@ -3,7 +3,17 @@
 
 import { CONTEXTS, LINE_KEYS, type SheetContext, type SheetLine, type SheetTable } from "./types";
 
-export type SheetGame = { id: string; label: string; position: number; offense: SheetTable | null; defense: SheetTable | null };
+export type SheetGame = {
+  id: string;
+  label: string;
+  position: number;
+  offense: SheetTable | null;
+  defense: SheetTable | null;
+  /** "sheet" = uploaded hand-filled sheet; "ai" = filled in from a game the AI analyzed. */
+  source: "sheet" | "ai";
+  /** When this game's numbers were last added or changed (ISO), or null when unknown. */
+  updatedAt: string | null;
+};
 export type Side = "offense" | "defense";
 
 const sum = (xs: (number | null)[]): number | null => {

@@ -15,7 +15,7 @@ function nameFromSlug(slug: string): string {
   return slug;
 }
 
-const TEAM_TABS: Record<string, string> = { analyze: "Analyze a game", sheets: "Season sheets" };
+const TEAM_TABS: Record<string, string> = { analyze: "Analyze a game", seasons: "Seasons", season: "Seasons", sheets: "Seasons" };
 
 export function crumbsFor(pathname: string): Crumb[] {
   const parts = pathname.split("/").filter(Boolean);

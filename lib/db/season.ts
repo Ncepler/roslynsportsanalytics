@@ -6,6 +6,8 @@ import type { ScoreboardReading } from "@/lib/gemini/log-types";
 import { buildExtras, type GameExtras } from "@/lib/season/extras";
 import { gameKey, type RawTab } from "@/lib/season/parse";
 import type { Score } from "@/lib/season/model";
+import { sheetTablesFromLog } from "@/lib/season-sheets/from-log";
+import type { SheetGame } from "@/lib/season-sheets/metrics";
 import { allSheets } from "@/lib/sheets";
 import { defaultStatIds, getSport } from "@/lib/sports";
 
@@ -26,16 +28,18 @@ export type StoredSeasonData = {
   extras: Record<string, GameExtras>;
   /** Games (and rows) still carrying something to double-check: low-confidence possessions or a failed scoreboard check. */
   needsReview: { games: number; rows: number };
+  /** Each analyzed game as an Offense / Defense table (basketball), for the game sheets graphs. `opponent` is used to avoid graphing a game twice. */
+  aiSheetGames: (SheetGame & { opponent: string })[];
 };
 
-type StoredGame = { id: string; game_date: string; our_score: number | null; opp_score: number | null; meta: { stat_ids?: string[]; starters?: string[]; scoreboard?: ScoreboardReading[] } | null; opponent: { name: string } | null };
+type StoredGame = { id: string; game_date: string; analyzed_at: string | null; our_score: number | null; opp_score: number | null; meta: { stat_ids?: string[]; starters?: string[]; scoreboard?: ScoreboardReading[] } | null; opponent: { name: string } | null };
 
 const PAGE = 1000;
 
 export async function loadStoredSeason(team: { id: string; sport: "basketball" | "lacrosse" }, season: { id: string; label: string }): Promise<StoredSeasonData> {
   const gamesRes = await db()
     .from("games")
-    .select("id, game_date, our_score, opp_score, meta, opponent:opponents(name)")
+    .select("id, game_date, analyzed_at, our_score, opp_score, meta, opponent:opponents(name)")
     .eq("team_id", team.id)
     .eq("season_id", season.id)
     .eq("status", "analyzed")
@@ -63,6 +67,7 @@ export async function loadStoredSeason(team: { id: string; sport: "basketball" |
   const scores: Record<string, Score> = {};
   const extras: Record<string, GameExtras> = {};
   const included: IncludedGame[] = [];
+  const aiSheetGames: StoredSeasonData["aiSheetGames"] = [];
   const used = new Map<string, number>();
   let needsGames = 0;
   let needsRows = 0;
@@ -79,7 +84,11 @@ export async function loadStoredSeason(team: { id: string; sport: "basketball" |
     for (const sheet of allSheets(log, statIds, opponent, team.sport, meta.starters ?? [])) {
       tabs.push({ file: "Saved games", name: `${name} - ${sheet.id}`, rows: [...sheet.header, ...sheet.rows] });
     }
-    if (team.sport === "basketball") extras[gameKey(name)] = buildExtras(log, statIds);
+    if (team.sport === "basketball") {
+      extras[gameKey(name)] = buildExtras(log, statIds);
+      const t = sheetTablesFromLog(log, statIds);
+      aiSheetGames.push({ id: g.id, label: name, opponent, position: aiSheetGames.length, offense: t.offense, defense: t.defense, source: "ai", updatedAt: g.analyzed_at });
+    }
     const lowRows = log.possessions.filter((p) => p.confidence === "low").length;
     const mismatchedQuarters = flaggedQuarters(scoreboardCheck(log));
     if (lowRows > 0 || mismatchedQuarters.length > 0) needsGames += 1;
@@ -89,5 +98,5 @@ export async function loadStoredSeason(team: { id: string; sport: "basketball" |
     included.push({ name, date: g.game_date, opponent, lowRows, mismatchedQuarters, hasScore });
   }
 
-  return { sport: team.sport, seasonLabel: season.label, tabs, scores, extras, games: included, needsReview: { games: needsGames, rows: needsRows } };
+  return { sport: team.sport, seasonLabel: season.label, tabs, scores, extras, games: included, needsReview: { games: needsGames, rows: needsRows }, aiSheetGames };
 }

@@ -27,7 +27,7 @@ async function TeamFrame({ params, children }: { params: LayoutProps<"/t/[slug]"
       </h1>
       {team.archived && <p className="mt-2 text-sm text-muted">This team is archived.</p>}
       <div className="mt-5">
-        <TeamTabs slug={team.slug} basketball={team.sport === "basketball"} />
+        <TeamTabs slug={team.slug} />
       </div>
       <div className="mt-8">
         {children}
