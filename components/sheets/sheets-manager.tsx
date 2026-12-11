@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/client/api";
 import { mergeForSave, normalizeName } from "@/lib/season-sheets/merge";
 import { checkTable } from "@/lib/season-sheets/parse-xlsx";
@@ -96,12 +96,12 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
   const [done, setDone] = useState<string | null>(null);
   const uploaded = games.filter((g) => g.source === "sheet");
 
-  async function read(files: FileList | null) {
+  async function read(files: ArrayLike<File> | null) {
     if (!files || files.length === 0) return;
     setError(null);
     setNotes([]);
     setDone(null);
-    const list = [...files];
+    const list = Array.from(files);
     if (list.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) return setError("Those files are too big together. Use files under 3 MB in total, or upload them one at a time.");
     if (list.length > 4) return setError("Upload up to 4 files at a time.");
     const bad = list.find((f) => !mediaTypeOf(f));
@@ -121,6 +121,21 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
       if (input.current) input.current.value = "";
     }
   }
+
+  const readRef = useRef(read);
+  readRef.current = read;
+  // Paste a copied picture (Ctrl/Cmd+V) anywhere on the page.
+  useEffect(() => {
+    if (!canUpload) return;
+    function onPaste(e: ClipboardEvent) {
+      const pics = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
+      if (pics.length === 0) return;
+      e.preventDefault();
+      void readRef.current(pics);
+    }
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [canUpload]);
 
   const saved = new Map(uploaded.map((g) => [normalizeName(g.label), g]));
   const statusOf = (d: SheetGameDraft) => mergeForSave(saved.get(normalizeName(d.label)), d).status;
@@ -162,7 +177,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
         <section>
           <h3 className="text-lg font-semibold tracking-[-0.01em]">Add or update your game sheets</h3>
           <p className="mt-1 text-sm text-muted">
-            In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can upload the whole sheet again any time: new games are added, changed games are updated, and games that haven&apos;t changed are left alone. You can also upload a picture or PDF of a tab, and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
+            In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can upload the whole sheet again any time: new games are added, changed games are updated, and games that haven&apos;t changed are left alone. You can also upload a picture or PDF of a tab, or paste a copied picture here (Ctrl+V on Windows, Cmd+V on Mac), and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <input ref={input} id="sheet-files" type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => void read(e.target.files)} />
