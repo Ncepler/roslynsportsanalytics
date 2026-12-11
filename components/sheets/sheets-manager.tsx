@@ -193,7 +193,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <p role="status" className="text-sm">{pasted.length} pasted picture{pasted.length === 1 ? "" : "s"} ready (up to 4). Paste more, or read them now.</p>
               <button type="button" className="btn btn-primary" disabled={reading} onClick={() => void read(pasted)}>{reading ? "Reading…" : `Read ${pasted.length === 1 ? "the picture" : `the ${pasted.length} pictures`}`}</button>
-              <button type="button" className="btn" disabled={reading} onClick={() => setPasted([])}>Clear</button>
+              <button type="button" className="btn btn-secondary" disabled={reading} onClick={() => setPasted([])}>Clear</button>
             </div>
           )}
           {error && <p role="alert" className="mt-3 text-sm text-warning-text">{error}</p>}
