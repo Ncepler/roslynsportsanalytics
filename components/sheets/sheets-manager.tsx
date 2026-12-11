@@ -104,7 +104,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
     setDone(null);
     const list = Array.from(files);
     if (list.reduce((n, f) => n + f.size, 0) > MAX_TOTAL_BYTES) return setError("Those files are too big together. Use files under 3 MB in total, or upload them one at a time.");
-    if (list.length > 4) return setError("Upload up to 4 files at a time.");
+    if (list.length > 10) return setError("Upload up to 10 files at a time.");
     const bad = list.find((f) => !mediaTypeOf(f));
     if (bad) return setError("Use an Excel (.xlsx) file, a PDF or a picture.");
     setReading(true);
@@ -135,7 +135,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
       const pics = [...(e.clipboardData?.files ?? [])].filter((f) => f.type.startsWith("image/"));
       if (pics.length === 0) return;
       e.preventDefault();
-      setPasted((cur) => [...cur, ...pics].slice(0, 4));
+      setPasted((cur) => [...cur, ...pics].slice(0, 10));
     }
     document.addEventListener("paste", onPaste);
     return () => document.removeEventListener("paste", onPaste);
@@ -181,7 +181,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
         <section>
           <h3 className="text-lg font-semibold tracking-[-0.01em]">Add or update your game sheets</h3>
           <p className="mt-1 text-sm text-muted">
-            In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can upload the whole sheet again any time: new games are added, changed games are updated, and games that haven&apos;t changed are left alone. You can also upload a picture or PDF of a tab, or paste copied pictures here, up to 4 (Ctrl+V on Windows, Cmd+V on Mac), and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
+            In Google Sheets use File, Download, Microsoft Excel (.xlsx), then upload it here: each tab becomes one game. You can upload the whole sheet again any time: new games are added, changed games are updated, and games that haven&apos;t changed are left alone. You can also upload a picture or PDF of a tab, or paste copied pictures here, up to 10 (Ctrl+V on Windows, Cmd+V on Mac), and the AI reads the numbers off it. Nothing is saved until you check the numbers and press Save, and the files are never kept.
           </p>
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <input ref={input} id="sheet-files" type="file" accept={ACCEPT} multiple className="sr-only" onChange={(e) => void read(e.target.files)} />
@@ -191,7 +191,7 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
           </div>
           {pasted.length > 0 && (
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <p role="status" className="text-sm">{pasted.length} pasted picture{pasted.length === 1 ? "" : "s"} ready (up to 4). Paste more, or read them now.</p>
+              <p role="status" className="text-sm">{pasted.length} pasted picture{pasted.length === 1 ? "" : "s"} ready (up to 10). Paste more, or read them now.</p>
               <button type="button" className="btn btn-primary" disabled={reading} onClick={() => void read(pasted)}>{reading ? "Reading…" : `Read ${pasted.length === 1 ? "the picture" : `the ${pasted.length} pictures`}`}</button>
               <button type="button" className="btn btn-secondary" disabled={reading} onClick={() => setPasted([])}>Clear</button>
             </div>

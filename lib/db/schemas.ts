@@ -220,7 +220,7 @@ export const sheetReadBody = z
     files: z
       .array(z.object({ mediaType: z.enum(SHEET_FILE_TYPES, { message: "Use an Excel (.xlsx) file, a PDF or a picture." }), data: z.string().min(20).max(4_000_000) }).strict())
       .min(1)
-      .max(4),
+      .max(10),
   })
   .strict();
 

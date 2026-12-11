@@ -10,7 +10,7 @@ import { draftsFromWorkbook } from "@/lib/season-sheets/parse-xlsx";
 import { draftFromPicture, SHEET_PICTURE_PROMPT, SHEET_PICTURE_SCHEMA } from "@/lib/season-sheets/read-picture";
 import type { SheetGameDraft } from "@/lib/season-sheets/types";
 
-export const maxDuration = 120;
+export const maxDuration = 300; // up to 10 pictures are read one after another
 
 const MAX_BODY_CHARS = 4_500_000; // Vercel's request limit is about 4.5 MB
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
