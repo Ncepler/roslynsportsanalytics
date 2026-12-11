@@ -7,10 +7,10 @@ import { parse, sheetReadBody } from "@/lib/db/schemas";
 import { generateJsonFromFile, googleErrorOf } from "@/lib/gemini/client";
 import { statusOf } from "@/lib/gemini/errors";
 import { draftsFromWorkbook } from "@/lib/season-sheets/parse-xlsx";
-import { draftFromPicture, SHEET_PICTURE_PROMPT, SHEET_PICTURE_SCHEMA } from "@/lib/season-sheets/read-picture";
+import { draftsFromPicture, SHEET_PICTURE_PROMPT, SHEET_PICTURE_SCHEMA, sheetVerifyPrompt } from "@/lib/season-sheets/read-picture";
 import type { SheetGameDraft } from "@/lib/season-sheets/types";
 
-export const maxDuration = 120;
+export const maxDuration = 300; // up to 10 pictures are read one after another
 
 const MAX_BODY_CHARS = 4_500_000; // Vercel's request limit is about 4.5 MB
 const XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
@@ -59,7 +59,16 @@ export async function POST(request: Request) {
         continue;
       }
       try {
-        pictures.push(draftFromPicture(await generateJsonFromFile({ prompt: SHEET_PICTURE_PROMPT, mimeType: file.mediaType, data: file.data, schema: SHEET_PICTURE_SCHEMA })));
+        const first = await generateJsonFromFile({ prompt: SHEET_PICTURE_PROMPT, mimeType: file.mediaType, data: file.data, schema: SHEET_PICTURE_SCHEMA });
+        let found = draftsFromPicture(first);
+        try {
+          // Second look at the same picture: check every cell and the game name against the first reading.
+          found = draftsFromPicture(await generateJsonFromFile({ prompt: sheetVerifyPrompt(first), mimeType: file.mediaType, data: file.data, schema: SHEET_PICTURE_SCHEMA }));
+        } catch (err) {
+          if ([401, 402, 403, 429].includes(statusOf(err) ?? 0)) throw err;
+          notes.push("One picture couldn't be double-checked, so its first reading is shown. Check its numbers carefully.");
+        }
+        pictures.push(...found);
       } catch (err) {
         if ([401, 402, 403, 429].includes(statusOf(err) ?? 0)) throw err;
         const said = googleErrorOf(err)?.message ?? "";
@@ -67,7 +76,24 @@ export async function POST(request: Request) {
         notes.push(`Couldn't read one of the pictures${said ? ` (it said: ${said})` : ""}. Try a clearer picture, or upload the downloaded Excel file.`);
       }
     }
-    const games = [...byLabel.values(), ...pictures.filter((p) => p.offense || p.defense)];
+    // Pictures of the same game (for example Offense in one screenshot, Defense in another) become one game.
+    const mergedPics = new Map<string, SheetGameDraft>();
+    const loose: SheetGameDraft[] = [];
+    for (const d of pictures) {
+      const key = d.label.toLowerCase().replace(/[^a-z0-9]+/g, "");
+      if (!key) {
+        loose.push(d);
+        continue;
+      }
+      const have = mergedPics.get(key);
+      if (!have) mergedPics.set(key, d);
+      else {
+        have.offense = d.offense ?? have.offense;
+        have.defense = d.defense ?? have.defense;
+        have.flags.push(...d.flags);
+      }
+    }
+    const games = [...byLabel.values(), ...mergedPics.values(), ...loose].filter((p) => p.offense || p.defense);
     return NextResponse.json({ games, notes });
   });
 }

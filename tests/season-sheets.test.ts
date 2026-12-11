@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { cellNumber, checkTable, draftsFromWorkbook, tablesOnTab } from "@/lib/season-sheets/parse-xlsx";
-import { draftFromPicture } from "@/lib/season-sheets/read-picture";
+import { draftsFromPicture } from "@/lib/season-sheets/read-picture";
 import { efficiency, metricsOf, seasonAverage, series, totalsOf, type SheetGame } from "@/lib/season-sheets/metrics";
 import { sheetSaveBody } from "@/lib/db/schemas";
 
@@ -68,15 +68,22 @@ describe("reading the club's sheets from a workbook", () => {
 });
 
 describe("reading a picture", () => {
-  it("turns Gemini's copy into a draft with a blank name, and drops untitled tables", () => {
+  it("makes one draft per game name read off the picture, and drops untitled tables", () => {
     const row = (vs: string, p: number | null) => ({ vs, possessions: p, fg2a: 10, fg2m: 5, fg3a: 6, fg3m: 2, fta: 4, ftm: 3, oreb: 3, dreb: 7, ast: 4, stl: 2, blk: 1, tov: 5, fouls: 6, points: 19 });
-    const d = draftFromPicture(JSON.stringify({ tables: [{ kind: "offense", rows: [row("M", 40), row("Z", null), row("F", 8)] }, { kind: null, rows: [row("M", 1)] }] }));
-    expect(d.label).toBe("");
-    expect(d.source).toBe("picture");
-    expect(d.offense?.M.possessions).toBe(40);
-    expect(d.offense?.Z.possessions).toBeNull();
-    expect(d.defense).toBeNull();
-    expect(d.flags.join(" ")).toContain("wasn't titled");
+    const ds = draftsFromPicture(JSON.stringify({ tables: [
+      { game: "Port 1", kind: "offense", rows: [row("M", 40), row("Z", null), row("F", 8)] },
+      { game: "port 1", kind: "defense", rows: [row("M", 30)] },
+      { game: "Other 2", kind: null, rows: [row("M", 1)] },
+      { game: null, kind: "offense", rows: [row("M", 5)] },
+    ] }));
+    expect(ds).toHaveLength(3);
+    expect(ds[0].label).toBe("Port 1");
+    expect(ds[0].source).toBe("picture");
+    expect(ds[0].offense?.M.possessions).toBe(40);
+    expect(ds[0].offense?.Z.possessions).toBeNull();
+    expect(ds[0].defense?.M.possessions).toBe(30);
+    expect(ds[1].flags.join(" ")).toContain("wasn't titled");
+    expect(ds[2].label).toBe("");
   });
 });
 
