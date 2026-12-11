@@ -123,7 +123,9 @@ export function SheetsManager({ teamId, games, hiddenAi = 0, canUpload = true }:
   }
 
   const readRef = useRef(read);
-  readRef.current = read;
+  useEffect(() => {
+    readRef.current = read;
+  });
   // Paste a copied picture (Ctrl/Cmd+V) anywhere on the page.
   useEffect(() => {
     if (!canUpload) return;
